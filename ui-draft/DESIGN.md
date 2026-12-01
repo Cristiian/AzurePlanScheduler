@@ -1,0 +1,312 @@
+# Azure Plan Scheduler — UI draft
+
+Draft of a WPF desktop app that sets up and monitors the scaler across tenants.
+Open [mockup.html](mockup.html) to click through it. The mockup holds sample data
+(partly a snapshot from 30 November 2026; the "Testing" schedule is invented) and
+its action buttons do not call Azure.
+
+## Decisions so far
+
+- WPF on .NET 10. UI text and code in English.
+- Azure SDK for .NET instead of calling the CLI.
+- Azure Automation stays as the scheduler; the app does not need to be running.
+- The OpenWRT router is no longer part of the solution.
+- Sign-in per tenant through the Azure CLI first. No client secrets in the app.
+- Every app has a schedule: a new one or an existing one. A schedule lists its apps.
+- Look follows `ng-material-kit`: cyan primary, side menu, cards, status tags,
+  light and dark.
+
+## Screens
+
+| Screen | Purpose | Changes Azure |
+|---|---|---|
+| Resources | App Services, SQL databases, PostgreSQL and MySQL servers from every sign-in, filtered by subscription | No |
+| Database | Current and scheduled settings, saved settings with restore, email | On request or save |
+| Server | PostgreSQL or MySQL: optional scheduled stop and start, checks, email | On request or save |
+| Setup (from Resources) | Four steps: app and Automation account, schedule, review changes, apply and test | Only in step 4 |
+| Detail › Overview | State, checks, run history, restart, stop, manual up/down | Yes, on request |
+| Detail › Settings | Plan tier and instances; App Service settings | On save |
+| Schedules | Create, edit, enable, delete; move apps between schedules | Yes |
+| Alerts | Enable or disable, results to notify, recipients, test email | Yes |
+| Usage and limits | Job minutes per hosting subscription; schedule and alert limits per Automation account | No |
+| Accounts | Sign in and out; tenants, subscriptions and the Automation account of each | No |
+
+Every change to Azure asks for confirmation and names the resource. Saving
+settings first shows old and new values.
+
+## Settings in the first version
+
+Plan: tier, instance count. App: Always On, HTTPS only, minimum TLS, HTTP/2,
+session affinity, health check path, FTP access; restart and stop.
+
+Options the current tier does not support are disabled with the reason. App
+settings and connection strings are left out because they hold secrets.
+
+## Sign-in and permissions
+
+First start shows **Set up sign-in**, reachable later from Accounts.
+
+| Method | How |
+|---|---|
+| Azure CLI session (default) | `AzureCliCredential` with `TenantId` or `Subscription`. Needs the CLI and `az login`, no registration |
+| Own app registration (optional) | `InteractiveBrowserCredential` with the app's client ID, system browser |
+
+The step can be skipped. If the registration test fails, the app keeps using the
+CLI.
+
+### Advantages of an own registration
+
+- No Azure CLI needed on the PC.
+- Microsoft recommends registering the app for production (without a client ID the
+  browser credential uses an Azure development application).
+- Administrators can manage consent for this app on its own.
+- Sign-ins and consent screens carry the app's name. Check in testing, including
+  sign-in logs and Conditional Access.
+
+Costs: someone must be allowed to register it; other organizations may require
+administrator consent, especially because the app is not publisher verified (an app
+registered with a personal Microsoft account cannot be verified). It does **not**
+narrow what the app can do: `user_impersonation` acts with the user's Azure roles.
+
+### Registration
+
+| Setting | Value |
+|---|---|
+| Accounts | Any organization and personal Microsoft accounts (`AzureADandPersonalMicrosoftAccount`); confirm by testing both current tenants |
+| Platform | Mobile and desktop applications, `http://localhost` |
+| Public client flows | Allowed |
+| Permission | Azure Resource Manager (`797f4846-ba00-4fd7-ba43-dac1f8f63013`), delegated `user_impersonation` (`41094075-9dad-400e-a0bd-54e686782033`) |
+| Secret | None |
+
+The two IDs are Microsoft's, the same in every tenant. The app can create the
+registration through the CLI session after showing it and asking for
+confirmation, or the user follows the portal steps and pastes the client ID. The
+client ID is stored in local settings, not in the repository.
+
+```powershell
+az ad app create --display-name "Azure Plan Scheduler" --sign-in-audience AzureADandPersonalMicrosoftAccount --public-client-redirect-uris http://localhost --is-fallback-public-client true --required-resource-accesses "@permissions.json"
+```
+
+The command combines documented parameters and has not been run.
+
+- <https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration>
+- <https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview>
+- <https://learn.microsoft.com/en-us/cli/azure/ad/app>
+
+### Roles
+
+Either way, the user's Azure roles decide what works:
+
+| Task | Needs |
+|---|---|
+| List and view | Read access, such as `Reader` |
+| Manual scaling and settings | Write access to the resource, such as `Web Plan Contributor` and `Website Contributor` |
+| Create the Automation account | Contributor on its resource group |
+| Assign roles to its identity | `Owner`, `User Access Administrator` or `Role Based Access Control Administrator`; `Contributor` cannot |
+
+Without permission to assign roles, the app shows the commands for an
+administrator to run once, checks the result and continues.
+
+- <https://learn.microsoft.com/en-us/dotnet/api/azure.identity.azureclicredentialoptions>
+- <https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged>
+
+## Tenants and subscriptions
+
+Hierarchy: sign-in › tenant › subscription › resource. An Automation account is
+hosted in one subscription and can run resources of any subscription in the same
+tenant. Another tenant needs its own.
+
+| Counted per | What |
+|---|---|
+| Hosting subscription | Free job minutes (500 a month) |
+| Subscription of the email service | Sending limits |
+| Automation account | The app's schedule and alert limits; backup alert; runbook and identity |
+| Resource's own subscription | The resource's cost; roles for the identity |
+| Unconfirmed | Free alert time series and alert emails |
+
+- Default: one shared Automation account per tenant, in a subscription the user
+  chooses. More can be added for extra free minutes or separation.
+- A shared account may mix subscriptions in one schedule. An account kept for one
+  subscription only offers that subscription's resources.
+- Before setup, check that the user can assign roles in the resource's
+  subscription.
+- If the hosting subscription is disabled, every schedule in its accounts stops;
+  show this on the Accounts screen.
+- Sources: <https://learn.microsoft.com/en-us/azure/automation/overview>,
+  <https://learn.microsoft.com/en-us/azure/communication-services/concepts/service-limits>
+
+## Schedules
+
+A schedule has a name, days, up and down times, time zone, the other-tier option
+and an enabled switch. It lives in one Automation account, so it is shared only
+among resources that account runs.
+
+Mapping to Azure:
+
+- Each schedule becomes two Automation schedules, `<name>-up` and `<name>-down`.
+- Each is linked to the runbook with `Direction` and a new `Schedule` parameter.
+- Each record in `ScalerApps` gains a `Schedule` field; the runbook acts only on
+  the matching records.
+- Manual up/down for one app calls Azure directly.
+- Two apps on the same plan must use the same schedule, since the tier belongs to
+  the plan. The app blocks any other choice.
+
+The production account today has `weekday-up` and `weekday-down` and an app list written inside
+the runbook. Moving it means publishing the new runbook and the `ScalerApps`
+variable, creating the new schedules, then removing the old two, so that both
+sets never run together.
+
+## Plan on another tier
+
+Someone may raise a plan (for example to B2, S1 or P1v3) between runs. The
+current runbook ignores this: scale-up replaces the tier with B1, and scale-down
+turns Always On off and then asks for F1, so a rejected change leaves Always On
+off on the higher tier.
+
+New behavior, chosen per schedule:
+
+| Option | When the tier is neither of the schedule's two |
+|---|---|
+| Skip and notify (default) | Change nothing and report it |
+| Scale down, restore later | Save tier and instance count, scale down, restore them at scale-up |
+| Always apply the schedule | Apply the scheduled tier |
+
+Before any change, the runbook reads the plan and checks what may block F1: more
+than one instance, custom domain or TLS binding, deployment slots, virtual
+network integration, other apps on the plan. If something blocks it, it changes
+nothing and reports why. Confirm each blocker against Azure during testing.
+
+## Usage and limits
+
+- **Job minutes:** sum of end minus start time of the month's jobs, across every
+  Automation account in the subscription (follow `nextLink`), against 500 free
+  minutes. It is an estimate; the Azure bill is the authority.
+- **History:** the app saves each month's total locally, because Azure keeps job
+  history for a limited time.
+- **Limits:** maximum schedules and alert rules per Automation account, default 10
+  each, editable. A schedule counts once, although it is two Automation schedules. At
+  the limit, "New" is disabled with the reason. Changes made outside the app are
+  counted and shown but cannot be blocked.
+- The free alert allowance counts monitored time series, not rules, so one rule
+  can use more than one.
+
+## Resources
+
+A resource is an App Service (with its plan), a SQL database, or a PostgreSQL or
+MySQL flexible server. The schedule holds days, hours, time zone and the
+other-tier option. **Each resource holds its own settings** for during and outside
+hours, so one schedule can mix types.
+
+## Databases
+
+**Database scaling is optional and off by default**, switched on per database.
+While off, the app only reads the database: no schedule entry, no saved settings,
+no role assignment. Turning it off later removes the database from its schedule
+and removes the role the app granted; it leaves the current tier unchanged and
+says which one that is.
+
+Single databases in the DTU model only:
+
+| Supported (DTU) | Not supported (vCore) |
+|---|---|
+| Basic | General Purpose, including serverless |
+| Standard | Hyperscale |
+| Premium | Business Critical |
+
+vCore databases and databases in elastic pools are listed but cannot be
+scheduled. The setup screens offer only the DTU levels. If a scheduled database
+has been moved to vCore, the runbook skips it and reports it, whatever the
+other-tier option says; it never converts between the two models.
+
+- Settings per period: service level, objective (DTU) and maximum data size.
+- The app reads the available combinations from Azure for the database's region;
+  the mockup list is a sample.
+- At scale-up: restore the saved settings, or apply fixed values.
+- Set the maximum size explicitly on every change.
+- Before a smaller tier, check that used space fits and that backup retention is
+  allowed (Basic: under 2 GB, at most 7 days). If not, change nothing and report.
+- Scale down about ten minutes before the hour: each hour is billed at the highest
+  tier used in it. So database times differ from app times; the schedule has a
+  "databases scale down earlier" offset.
+- Connections drop briefly at the switch.
+- `SQL DB Contributor` can also delete databases. Test a custom role limited to
+  reading and writing databases.
+- Docs: <https://learn.microsoft.com/en-us/azure/azure-sql/database/single-database-scale>
+
+## PostgreSQL and MySQL flexible servers
+
+Scheduled stop and start, **optional and off by default**, per server. While off,
+the app only reads it. Changing compute size is out of scope for now. There is no
+such server in the current subscriptions, so the mockup rows are invented and this
+needs a test server.
+
+| | PostgreSQL | MySQL |
+|---|---|---|
+| Azure restarts a stopped server after | 7 days (from a sample message in the docs) | 30 days |
+| Known blocks | Not in Ready state | Has a read replica |
+| Notes | May restart briefly for monthly maintenance; Burstable can be slow to stop | |
+
+- A stopped server is offline. Show this when enabling, and warn if an app that is
+  known to use it stays running outside hours (the user marks which apps use it).
+- Each run reads the state first; skip and report if it is not the expected one.
+- Order: at scale-up, servers, then databases, then apps. At scale-down, apps
+  first, then servers.
+- "Start before scale-up" minutes need their own Automation schedule. Do not keep a
+  job waiting for the server: waiting counts as job minutes.
+- Confirm before building: charges while stopped, REST calls and API version,
+  required permissions, and PostgreSQL limits with high availability or replicas.
+- Docs: <https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/how-to-stop-server>,
+  <https://learn.microsoft.com/en-us/azure/mysql/flexible-server/how-to-stop-start-server-portal>
+
+## Saved settings
+
+Before a change, the runbook stores what it found, so it can be restored.
+
+| Resource | Fields |
+|---|---|
+| Database | service level, objective, DTU, maximum size, short-term backup retention, differential backup interval, zone redundancy, backup storage redundancy |
+| App Service plan | tier, instance count, Always On per app |
+
+Each record also has the time, the run and the reason. Rules:
+
+- Do not save when the resource already matches the outside-hours settings, so a
+  repeated scale-down cannot overwrite the good copy.
+- Remove nothing on a failed restore.
+- Keep the last 10 records per resource in an Automation variable per resource;
+  check the variable size limit during testing.
+
+## Email per resource
+
+The runbook sends it through Azure Communication Services Email with the managed
+identity: enabled switch, recipients, and success, failure or skipped. Group
+resources of one run with the same recipients into one message (free sender domain:
+5 a minute, 10 an hour per subscription). An email error is logged and does not
+change the result of the scaling. The role the identity needs is unconfirmed; test
+it first.
+
+## Backup alerts
+
+The metric alert filters by runbook and job status only, so it covers a whole
+Automation account. Keep one, on failures, for runs that break before the runbook
+can send its own email.
+
+## Structure
+
+| Project | Contents |
+|---|---|
+| `Scaler.Core` | Azure access behind interfaces, deployment plan (preview, then apply), no UI |
+| `Scaler.Wpf` | Views and view models (CommunityToolkit.Mvvm) |
+| `Scaler.Tests` | Deployment plan and schedule logic |
+
+Packages: `Azure.Identity`, `Azure.ResourceManager` plus its `.AppService`,
+`.Automation`, `.Authorization` and `.Monitor` libraries. The runbook starts from
+the one in `../automation-template/runbook/`. Confirm that each library covers the
+call needed; where one does not, send the same REST request `deploy-rest.ps1` uses.
+
+The app keeps no database. Azure holds the real state; locally it stores only the
+list of accounts, the limits, monthly usage totals and the sign-in token cache
+provided by `Azure.Identity`.
+
+## Build order
+
+See [../TODO.md](../TODO.md).

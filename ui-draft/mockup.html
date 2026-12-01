@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azure Plan Scheduler (draft)</title>
+<style>
+  /* Tokens taken from ng-material-kit (cyan primary) to be reproduced in WPF. */
+  :root {
+    color-scheme: light;
+    --bg:#eff5f4; --card:#fff; --border:#bec9c8; --text:#161d1d; --muted:#3f4948; --hover:#e3e9e9;
+    --primary:#006a6a; --on-primary:#fff;
+    --ok:#1b6d36; --ok-bg:#dcf3e3; --warn:#7a4f00; --warn-bg:#fdeccb; --info:#0b5d86; --info-bg:#ddeffa;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    color-scheme: dark;
+    --bg:#171d1d; --card:#0e1415; --border:#3f4948; --text:#dde4e3; --muted:#bec9c8; --hover:#252b2b;
+    --primary:#4cdada; --on-primary:#003737;
+    --ok:#7fd99a; --ok-bg:#123321; --warn:#f2c46a; --warn-bg:#3a2a06; --info:#8fd0f4; --info-bg:#0d2c3d;
+  } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif; }
+  h1,h2,p { margin:0; } h1 { font-size:1.15rem; } h2 { font-size:1rem; }
+  button { font:inherit; font-weight:600; cursor:pointer; border-radius:999px; padding:.4rem .95rem; border:1px solid var(--border); background:transparent; color:var(--primary); }
+  button.filled { background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  .shell { display:flex; min-height:100vh; }
+  aside { width:200px; flex:none; background:var(--card); border-right:1px solid var(--border); }
+  .brand { padding:1rem 1.1rem; border-bottom:1px solid var(--border); }
+  .brand small, .muted { color:var(--muted); }
+  nav { padding:.5rem .6rem; display:flex; flex-direction:column; gap:.15rem; }
+  nav button { text-align:left; border:0; border-radius:8px; color:var(--text); padding:.55rem .7rem; }
+  nav button:hover { background:var(--hover); }
+  nav button[aria-current=page] { background:color-mix(in srgb,var(--primary) 14%,transparent); color:var(--primary); }
+  main { flex:1; min-width:0; }
+  header { min-height:60px; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; padding:.6rem 1.5rem; background:var(--card); border-bottom:1px solid var(--border); }
+  .content { padding:1.5rem; display:flex; flex-direction:column; gap:1rem; max-width:1100px; }
+  .stack { display:flex; flex-direction:column; gap:1rem; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.1rem; }
+  .card.flat { padding:0; overflow-x:auto; }
+  .grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); margin-top:.8rem; }
+  .grid.kpis { margin-top:0; }
+  .kpi strong { display:block; font-size:1.6rem; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:.6rem .75rem; border-bottom:1px solid var(--border); vertical-align:middle; }
+  th { color:var(--muted); font-size:.82rem; }
+  tr:last-child td { border-bottom:0; }
+  .tag { display:inline-block; padding:.1rem .6rem; border-radius:999px; font-size:.8rem; font-weight:600; white-space:nowrap; background:var(--hover); color:var(--muted); }
+  .ok { background:var(--ok-bg); color:var(--ok); } .warn { background:var(--warn-bg); color:var(--warn); } .info { background:var(--info-bg); color:var(--info); }
+  .notice { border-radius:8px; padding:.7rem .9rem; background:var(--warn-bg); color:var(--warn); }
+  .row { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; }
+  .between { justify-content:space-between; } .end { justify-content:flex-end; }
+  dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1rem; margin:.8rem 0 0; }
+  dt { color:var(--muted); font-size:.82rem; } dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+  label { display:flex; flex-direction:column; gap:.3rem; font-weight:500; }
+  label.inline { flex-direction:row; align-items:center; gap:.45rem; }
+  input,select { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--border); border-radius:6px; padding:.45rem; }
+  input[role=switch] { appearance:none; width:40px; height:22px; padding:0; border-radius:999px; position:relative; cursor:pointer; background:var(--hover); vertical-align:middle; }
+  input[role=switch]::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:var(--muted); }
+  input[role=switch]:checked { background:var(--primary); border-color:var(--primary); }
+  input[role=switch]:checked::after { left:21px; background:var(--on-primary); }
+  .steps { display:flex; gap:.5rem; flex-wrap:wrap; list-style:none; padding:0; margin:0; }
+  .steps li { padding:.35rem .8rem; border-radius:999px; background:var(--card); border:1px solid var(--border); color:var(--muted); }
+  .steps li.on { border-color:var(--primary); color:var(--primary); font-weight:600; }
+  .tabs button[aria-pressed=true] { background:color-mix(in srgb,var(--primary) 14%,transparent); border-color:var(--primary); }
+  [hidden] { display:none !important; }
+  progress { width:100%; height:10px; accent-color:var(--primary); margin-top:.4rem; }
+  .limit { width:5.5rem; }
+  @media (max-width:700px) { .shell { flex-direction:column; } aside { width:auto; } nav { flex-direction:row; flex-wrap:wrap; } .content,header { padding-inline:16px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand"><strong>Azure Plan Scheduler</strong><br><small>Draft · sample data</small></div>
+    <nav aria-label="Main">
+      <button data-go="apps" aria-current="page">Resources</button>
+      <button data-go="schedules">Schedules</button>
+      <button data-go="alerts">Alerts</button>
+      <button data-go="usage">Usage and limits</button>
+      <button data-go="accounts">Accounts</button>
+    </nav>
+  </aside>
+  <main>
+
+    <section data-view="apps">
+      <header><h1>Resources</h1><div class="row"><button>Refresh</button><button class="filled" data-go="setup">Automate resource</button></div></header>
+      <div class="content">
+        <div class="grid kpis">
+          <div class="card kpi"><span class="muted">App Services</span><strong>4</strong></div>
+          <div class="card kpi"><span class="muted">Databases</span><strong>6</strong></div>
+          <div class="card kpi"><span class="muted">Scheduled</span><strong>1</strong></div>
+          <div class="card kpi"><span class="muted">Recent failures</span><strong>0</strong></div>
+        </div>
+        <div class="row"><label class="inline">Subscription <select id="subFilter"><option value="">All subscriptions</option><option value="p">Account A · 1111aaaa…</option><option value="s">Account A · Sandbox (invented)</option><option value="h">Account B · 2222bbbb…</option></select></label></div>
+        <div class="card flat"><table>
+          <thead><tr><th>Application</th><th>Subscription</th><th>Tier</th><th>Schedule</th><th>Last run</th><th></th></tr></thead>
+          <tbody>
+            <tr data-sub="p"><td><strong>my-app</strong><br><span class="muted">my-app-rg</span></td><td>Account A<br><span class="muted">1111aaaa…</span></td><td><span class="tag info">B1 Basic</span></td><td>Office hours<br><span class="muted">Mon–Fri 07:00–21:00</span></td><td><span class="tag ok">Completed</span> Mon 07:00</td><td><button data-go="detail">Open</button></td></tr>
+            <tr data-sub="h"><td><strong>second-app</strong><br><span class="muted">second-app-rg</span></td><td>Account B<br><span class="muted">2222bbbb…</span></td><td><span class="tag">F1 Free</span></td><td><span class="tag warn">None</span></td><td class="muted">—</td><td><button data-go="setup">Set up</button></td></tr>
+            <tr data-sub="h"><td><strong>third-app</strong><br><span class="muted">third-app-rg</span></td><td>Account B<br><span class="muted">2222bbbb…</span></td><td><span class="tag">F1 Free</span></td><td><span class="tag warn">None</span></td><td class="muted">—</td><td><button data-go="setup">Set up</button></td></tr>
+            <tr data-sub="h"><td><strong>fourth-app</strong><br><span class="muted">fourth-app-rg</span></td><td>Account B<br><span class="muted">2222bbbb…</span></td><td><span class="tag">F1 Free</span></td><td><span class="tag warn">None</span></td><td class="muted">—</td><td><button data-go="setup">Set up</button></td></tr>
+          </tbody>
+        </table></div>
+        <div class="card flat"><table>
+          <thead><tr><th>SQL database</th><th>Subscription</th><th>Service level</th><th>DTU</th><th>Max size</th><th>Schedule</th><th></th></tr></thead>
+          <tbody>
+            <tr data-sub="p"><td><strong>my-database</strong><br><span class="muted">server my-sql-server</span></td><td>Account A<br><span class="muted">1111aaaa…</span></td><td><span class="tag info">Basic</span></td><td>5</td><td>2 GB</td><td><span class="tag">Scaling off</span></td><td><button data-go="database">Open</button></td></tr>
+            <tr data-sub="h"><td><strong>second-database</strong></td><td>Account B<br><span class="muted">2222bbbb…</span></td><td colspan="4"><span class="tag">vCore · General Purpose · not supported</span></td><td></td></tr>
+            <tr data-sub="h"><td><strong>fourth-database</strong></td><td>Account B<br><span class="muted">2222bbbb…</span></td><td colspan="4"><span class="tag">vCore · General Purpose · not supported</span></td><td></td></tr>
+            <tr data-sub="h"><td><strong>third-database</strong></td><td>Account B<br><span class="muted">2222bbbb…</span></td><td colspan="4"><span class="tag">vCore · General Purpose · not supported</span></td><td></td></tr>
+          </tbody>
+        </table></div>
+        <div class="card flat"><table>
+          <thead><tr><th>PostgreSQL and MySQL (invented examples)</th><th>Subscription</th><th>Engine</th><th>State</th><th>Schedule</th><th></th></tr></thead>
+          <tbody>
+            <tr data-sub="s"><td><strong>inventory-pg</strong></td><td>Account A<br><span class="muted">Sandbox</span></td><td>PostgreSQL</td><td><span class="tag ok">Ready</span></td><td><span class="tag">Stop/start off</span></td><td><button data-go="server" data-engine="pg">Open</button></td></tr>
+            <tr data-sub="s"><td><strong>shop-mysql</strong></td><td>Account A<br><span class="muted">Sandbox</span></td><td>MySQL</td><td><span class="tag ok">Ready</span></td><td><span class="tag">Stop/start off</span></td><td><button data-go="server" data-engine="mysql">Open</button></td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section data-view="server" hidden>
+      <header><h1 id="serverName">inventory-pg</h1><div class="row"><button data-needs-power disabled>Stop now</button><button class="filled" data-needs-power disabled>Start now</button></div></header>
+      <div class="content">
+        <div class="card"><h2>Current state</h2>
+          <dl><div><dt>Engine</dt><dd id="serverEngine">PostgreSQL flexible server</dd></div><div><dt>State</dt><dd>Ready</dd></div><div><dt>Subscription</dt><dd>Sandbox (invented)</dd></div></dl></div>
+        <div class="card"><div class="row between"><h2>Scheduled stop and start <span class="tag">Optional</span></h2><label class="inline">Enabled <input type="checkbox" role="switch" id="serverPower"></label></div>
+          <p class="muted" style="margin-top:.5rem" id="serverOff">Off. This server is never changed, and no server permission is granted.</p></div>
+        <div class="stack" id="serverOptions" hidden>
+          <div class="notice">While stopped, the server is offline: applications cannot connect to it.</div>
+          <div class="notice" id="serverLimit">Azure starts it again after 7 days stopped. It may also restart briefly for monthly maintenance.</div>
+          <div class="card"><h2>Schedule</h2>
+            <div class="grid"><label>Schedule<select><option>None</option><option>Office hours</option></select></label>
+              <label>Start before scale up (minutes)<input type="number" min="0" value="15"></label></div>
+            <p class="muted" style="margin-top:.6rem">At scale down, applications go first and the server stops after them.</p>
+            <div class="row end" style="margin-top:.8rem"><button>Discard</button><button class="filled">Review and save</button></div>
+          </div>
+          <div class="card flat"><table>
+            <thead><tr><th>Check before stopping</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Server is in Ready state</td><td><span class="tag ok">OK</span></td></tr>
+              <tr id="replicaCheck" hidden><td>No read replica</td><td><span class="tag ok">OK</span></td></tr>
+            </tbody>
+          </table></div>
+          <div class="card"><div class="row between"><h2>Email notifications</h2><label class="inline">Enabled <input type="checkbox" role="switch" checked></label></div>
+            <div class="grid"><label>Recipients<input type="email" multiple value="you@example.com"></label></div>
+            <div class="row end" style="margin-top:.8rem"><button>Send test</button><button class="filled">Save</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="database" hidden>
+      <header><h1>my-database</h1><div class="row"><button data-needs-scaling disabled>Scale down now</button><button class="filled" data-needs-scaling disabled>Restore saved settings</button></div></header>
+      <div class="content">
+        <div class="card"><h2>Current settings</h2>
+          <dl><div><dt>Service level</dt><dd>Basic</dd></div><div><dt>Objective</dt><dd>Basic</dd></div><div><dt>DTU</dt><dd>5</dd></div><div><dt>Max data size</dt><dd>2 GB</dd></div><div><dt>Backup retention</dt><dd>7 days</dd></div><div><dt>Status</dt><dd>Online</dd></div></dl></div>
+        <div class="card"><div class="row between"><h2>Scheduled scaling <span class="tag">Optional</span></h2><label class="inline">Enabled <input type="checkbox" role="switch" id="dbScaling"></label></div>
+          <p class="muted" style="margin-top:.5rem" id="dbOff">Off. This database is never changed, and no database permission is granted.</p></div>
+
+        <div class="stack" id="dbOptions" hidden>
+        <div class="card"><h2>Scheduled settings</h2>
+          <p class="muted" style="margin-top:.5rem">Scale down runs 10 minutes before the schedule's time, because each hour is billed at its highest tier.</p>
+          <div class="grid"><label>Schedule<select><option>None</option><option>Office hours</option></select></label>
+            <label>At scale up<select><option>Restore the saved settings</option><option>Use the values below</option></select></label></div>
+          <p style="margin-top:1rem"><strong>During hours</strong></p>
+          <div class="grid" data-sku="Standard">
+            <label>Service level<select data-tier><option>Basic</option><option selected>Standard</option><option>Premium</option></select></label>
+            <label>DTU<select data-dtu></select></label>
+            <label>Max data size (GB)<input type="number" data-gb min="1" value="2"></label>
+          </div>
+          <p style="margin-top:1rem"><strong>Outside hours</strong></p>
+          <div class="grid" data-sku="Basic">
+            <label>Service level<select data-tier><option selected>Basic</option><option>Standard</option><option>Premium</option></select></label>
+            <label>DTU<select data-dtu></select></label>
+            <label>Max data size (GB)<input type="number" data-gb min="1" value="2"></label>
+          </div>
+          <p class="notice" style="margin-top:1rem">This database is on Basic today. Standard during hours costs more than staying on Basic.</p>
+          <div class="row end" style="margin-top:.8rem"><button>Discard</button><button class="filled">Review and save</button></div>
+        </div>
+        <div class="card flat"><table>
+          <thead><tr><th>Saved settings (examples)</th><th>Service level</th><th>DTU</th><th>Max size</th><th>Backups</th><th>Reason</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Mon 30 Nov 20:50</td><td>Standard S0</td><td>10</td><td>2 GB</td><td>7 days</td><td>Before scale down</td><td><button>Restore</button></td></tr>
+            <tr><td>Fri 27 Nov 20:50</td><td>Standard S1</td><td>20</td><td>5 GB</td><td>7 days</td><td>Before scale down</td><td><button>Restore</button></td></tr>
+          </tbody>
+        </table></div>
+        <div class="card"><div class="row between"><h2>Email notifications</h2><label class="inline">Enabled <input type="checkbox" role="switch" checked></label></div>
+          <div class="grid"><label>Recipients<input type="email" multiple value="you@example.com"></label></div>
+          <p class="row" style="margin-top:.8rem">Send on:
+            <label class="inline"><input type="checkbox" checked>Success</label><label class="inline"><input type="checkbox" checked>Failure</label><label class="inline"><input type="checkbox" checked>Skipped</label></p>
+          <div class="row end" style="margin-top:.8rem"><button>Send test</button><button class="filled">Save</button></div>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="setup" hidden>
+      <header><h1>Automate second-app</h1><span class="muted">Nothing changes in Azure until step 4</span></header>
+      <div class="content">
+        <ol class="steps"><li>1. Application</li><li>2. Schedule</li><li>3. Review changes</li><li>4. Apply and test</li></ol>
+        <div class="card" data-step="0">
+          <h2>Application</h2>
+          <dl><div><dt>Subscription</dt><dd>Account B · 2222bbbb…</dd></div><div><dt>Resource group</dt><dd>second-app-rg</dd></div><div><dt>Plan</dt><dd>second-app-plan (Linux)</dd></div><div><dt>Current tier</dt><dd>F1 Free</dd></div><div><dt>Apps on the plan</dt><dd>1</dd></div><div><dt>Custom domain</dt><dd>No</dd></div><div><dt>Permission to assign roles</dt><dd><span class="tag ok">OK</span></dd></div></dl>
+          <div class="grid"><label>Automation account<select><option>second-automation · create in 2222bbbb…</option></select></label></div>
+          <p class="muted" style="margin-top:.5rem">Offers the accounts of this tenant. Job minutes count in the subscription that hosts the account.</p>
+        </div>
+        <div class="card" data-step="1" hidden>
+          <h2>Schedule</h2>
+          <div class="row" style="margin-top:.8rem">
+            <label class="inline"><input type="radio" name="source" value="new" checked> Create a schedule for this app</label>
+            <label class="inline"><input type="radio" name="source" value="existing"> Use an existing schedule</label>
+          </div>
+          <div data-source="existing" hidden>
+            <div class="grid"><label>Schedule<select><option>Testing · Mon–Fri 09:00–18:00 · 0 apps</option></select></label></div>
+            <p class="muted" style="margin-top:.5rem">Lists the schedules of the selected Automation account. The app will follow the selected hours.</p>
+          </div>
+          <div data-source="new">
+            <div class="grid">
+              <label>Name<input value="Second app"></label>
+              <label>Scale up at<input type="time" value="07:00"></label>
+              <label>Scale down at<input type="time" value="21:00"></label>
+              <label>Time zone<select><option>America/Mexico_City</option></select></label>
+              <label>If the plan is on another tier<select><option>Skip and notify</option><option>Scale down, restore that tier later</option><option>Always apply the schedule</option></select></label>
+            </div>
+            <p class="row" style="margin-top:.8rem">Days:
+              <label class="inline"><input type="checkbox" checked>Mon</label><label class="inline"><input type="checkbox" checked>Tue</label><label class="inline"><input type="checkbox" checked>Wed</label><label class="inline"><input type="checkbox" checked>Thu</label><label class="inline"><input type="checkbox" checked>Fri</label><label class="inline"><input type="checkbox">Sat</label><label class="inline"><input type="checkbox">Sun</label></p>
+          </div>
+          <p style="margin-top:1rem"><strong>This app</strong></p>
+          <div class="grid">
+            <label>Tier during hours<select><option>B1 Basic</option></select></label>
+            <label>Tier outside hours<select><option>F1 Free</option></select></label>
+            <label>Notify by email<input type="email" multiple value="you@example.com"></label>
+          </div>
+          <p style="margin-top:.6rem"><label class="inline"><input type="checkbox" checked> Turn on Always On during hours</label></p>
+        </div>
+        <div class="card flat" data-step="2" hidden><table>
+          <thead><tr><th>Change</th><th>Resource</th><th>State</th></tr></thead>
+          <tbody>
+            <tr><td>Register provider</td><td>Microsoft.Automation</td><td><span class="tag warn">To create</span></td></tr>
+            <tr><td>Automation account with managed identity</td><td>second-automation</td><td><span class="tag warn">To create</span></td></tr>
+            <tr><td>Web Plan Contributor role</td><td>second-app-plan</td><td><span class="tag warn">To create</span></td></tr>
+            <tr><td>Website Contributor role</td><td>second-app</td><td><span class="tag warn">To create</span></td></tr>
+            <tr><td>Runbook and application list</td><td>Scale-AppServicePlan</td><td><span class="tag warn">To create</span></td></tr>
+            <tr><td>Email service for per-app messages</td><td>Communication Services</td><td><span class="tag warn">To create</span></td></tr>
+            <tr><td>Backup failure alert</td><td>scaler-alerts</td><td><span class="tag warn">To create</span></td></tr>
+            <tr><td>Schedule (after the test passes)</td><td>Second app</td><td><span class="tag">Pending</span></td></tr>
+          </tbody>
+        </table></div>
+        <div class="card flat" data-step="2" hidden><table>
+          <thead><tr><th>Can this plan go to F1?</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>One instance</td><td><span class="tag ok">OK</span></td></tr>
+            <tr><td>No custom domain or TLS binding</td><td><span class="tag ok">OK</span></td></tr>
+            <tr><td>No deployment slots</td><td><span class="tag ok">OK</span></td></tr>
+            <tr><td>No virtual network integration</td><td><span class="tag ok">OK</span></td></tr>
+          </tbody>
+        </table></div>
+        <div class="notice" data-step="2" hidden>This app is on Free all the time today. This schedule keeps it on Basic 70 of 168 hours a week, which adds cost.</div>
+        <div class="card" data-step="3" hidden>
+          <h2>Apply and test</h2>
+          <p class="muted" style="margin:.4rem 0 .8rem">Each step shows its result. Enable the schedule only after both tests pass.</p>
+          <div class="row"><button class="filled">Apply changes</button><button>Test scale up</button><button>Test scale down</button><button>Enable schedule</button></div>
+        </div>
+        <div class="row end"><button id="prev">Back</button><button class="filled" id="next">Next</button></div>
+      </div>
+    </section>
+
+    <section data-view="detail" hidden>
+      <header><h1>my-app</h1><div class="row"><button>Restart</button><button>Stop</button><button>Scale down now</button><button class="filled">Scale up now</button></div></header>
+      <div class="content">
+        <div class="row tabs"><button data-tab="overview" aria-pressed="true">Overview</button><button data-tab="settings" aria-pressed="false">Settings</button><button data-tab="notify" aria-pressed="false">Notifications</button></div>
+
+        <div class="stack" data-panel="notify" hidden>
+          <div class="card"><div class="row between"><h2>Email notifications</h2><label class="inline">Enabled <input type="checkbox" role="switch" checked></label></div>
+            <div class="grid"><label>Recipients<input type="email" multiple value="you@example.com"></label></div>
+            <p class="row" style="margin-top:.8rem">Send on:
+              <label class="inline"><input type="checkbox" checked>Success</label><label class="inline"><input type="checkbox" checked>Failure</label><label class="inline"><input type="checkbox" checked>Skipped</label></p>
+            <div class="row end" style="margin-top:.8rem"><button>Send test</button><button class="filled">Save</button></div>
+          </div>
+        </div>
+
+        <div class="stack" data-panel="overview">
+          <div class="card"><div class="row between"><h2>Current state</h2><button data-go="schedules">Change schedule</button></div>
+            <dl><div><dt>Schedule</dt><dd>Office hours</dd></div><div><dt>Tier</dt><dd>B1 Basic</dd></div><div><dt>Always On</dt><dd>On</dd></div><div><dt>Next scale down</dt><dd>Mon 30 Nov 21:00</dd></div><div><dt>Next scale up</dt><dd>Tue 1 Dec 07:00</dd></div></dl></div>
+          <div class="card flat"><table>
+            <thead><tr><th>Check</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Managed identity on the Automation account</td><td><span class="tag ok">OK</span></td></tr>
+              <tr><td>Roles on the plan and the app</td><td><span class="tag ok">OK</span></td></tr>
+              <tr><td>Runbook published and schedule enabled</td><td><span class="tag ok">OK</span></td></tr>
+              <tr><td>Unused credentials that still have roles</td><td><span class="tag warn">Review</span></td></tr>
+            </tbody>
+          </table></div>
+          <div class="card flat"><table>
+            <thead><tr><th>Run</th><th>Action</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Mon 30 Nov 07:00</td><td>Scale up</td><td><span class="tag ok">Completed</span></td></tr>
+              <tr><td>Fri 27 Nov 21:00</td><td>Scale down</td><td><span class="tag ok">Completed</span></td></tr>
+              <tr><td>Fri 27 Nov 07:00</td><td>Scale up</td><td><span class="tag ok">Completed</span></td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="stack" data-panel="settings" hidden>
+          <div class="notice">This schedule expects B1 or F1. If you choose another tier, scheduled runs skip this plan and notify you until it returns to one of them.</div>
+          <div class="card"><h2>Plan · my-app-plan</h2>
+            <div class="grid">
+              <label>Tier<select><option>B1 Basic</option><option>B2 Basic</option><option>B3 Basic</option><option>F1 Free</option></select></label>
+              <label>Instances<input type="number" min="1" max="3" value="1"></label>
+            </div>
+          </div>
+          <div class="card flat"><table>
+            <thead><tr><th>App Service setting</th><th>Value</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr><td>Always On</td><td><input type="checkbox" role="switch" aria-label="Always On" checked></td><td class="muted">Not available on F1</td></tr>
+              <tr><td>HTTPS only</td><td><input type="checkbox" role="switch" aria-label="HTTPS only" checked></td><td></td></tr>
+              <tr><td>Minimum TLS version</td><td><select aria-label="Minimum TLS version"><option>1.2</option><option>1.3</option></select></td><td></td></tr>
+              <tr><td>HTTP/2</td><td><input type="checkbox" role="switch" aria-label="HTTP/2"></td><td></td></tr>
+              <tr><td>Session affinity</td><td><input type="checkbox" role="switch" aria-label="Session affinity"></td><td class="muted">Matters with 2 or more instances</td></tr>
+              <tr><td>Health check path</td><td><input aria-label="Health check path" placeholder="/health"></td><td></td></tr>
+              <tr><td>FTP access</td><td><select aria-label="FTP access"><option>FTPS only</option><option>Disabled</option></select></td><td></td></tr>
+            </tbody>
+          </table></div>
+          <div class="row end"><button>Discard</button><button class="filled">Review and save</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="schedules" hidden>
+      <header><h1>Schedules</h1><div class="row"><span class="muted">my-automation 1 of <span data-show="p-schedules">10</span> · second-automation 1 of <span data-show="h-schedules">10</span></span><button class="filled">New schedule</button></div></header>
+      <div class="content">
+        <div class="card">
+          <div class="row between"><div class="row"><h2>Office hours</h2><span class="tag">Account A · my-automation</span></div>
+            <div class="row"><label class="inline">Enabled <input type="checkbox" role="switch" checked></label><button>Edit</button></div></div>
+          <dl><div><dt>Days</dt><dd>Mon–Fri</dd></div><div><dt>Hours</dt><dd>07:00–21:00</dd></div><div><dt>Time zone</dt><dd>America/Mexico_City</dd></div><div><dt>Another tier found</dt><dd>Skip and notify</dd></div></dl>
+          <div style="overflow-x:auto"><table style="margin-top:.8rem"><thead><tr><th>Resources (1)</th><th>Type</th><th>During hours</th><th>Outside hours</th><th></th></tr></thead>
+            <tbody><tr><td><strong>my-app</strong></td><td>App Service</td><td>B1 · Always On</td><td>F1</td><td><div class="row end"><button>Move</button><button>Remove</button></div></td></tr></tbody></table></div>
+          <div class="row" style="margin-top:.6rem"><button>Add resource</button></div>
+        </div>
+        <div class="card">
+          <div class="row between"><div class="row"><h2>Testing</h2><span class="tag">Account B · second-automation</span></div>
+            <div class="row"><label class="inline">Enabled <input type="checkbox" role="switch"></label><button>Edit</button><button>Delete</button></div></div>
+          <dl><div><dt>Days</dt><dd>Mon–Fri</dd></div><div><dt>Hours</dt><dd>09:00–18:00</dd></div><div><dt>Time zone</dt><dd>America/Mexico_City</dd></div></dl>
+          <p class="muted" style="margin-top:.8rem">No resources yet.</p>
+          <div class="row" style="margin-top:.6rem"><button>Add resource</button></div>
+        </div>
+        <p class="muted">A schedule belongs to one Automation account. It can include resources from any subscription of the same tenant. To use the same hours in another tenant, copy it.</p>
+      </div>
+    </section>
+
+    <section data-view="alerts" hidden>
+      <header><h1>Alerts</h1><div class="row"><span class="muted">my-automation 1 of <span data-show="p-alerts">10</span> · second-automation 0 of <span data-show="h-alerts">10</span></span><button class="filled">New alert</button></div></header>
+      <div class="content">
+        <h2>Email per resource</h2>
+        <div class="card flat"><table>
+          <thead><tr><th>Resource</th><th>Send on</th><th>Recipients</th><th>Enabled</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><strong>my-app</strong><br><span class="muted">App Service</span></td><td>Success, failure, skipped</td><td>you@example.com</td><td><input type="checkbox" role="switch" aria-label="Email for my-app" checked></td><td><button data-go="detail">Edit</button></td></tr>
+            <tr><td><strong>my-database</strong><br><span class="muted">SQL database</span></td><td colspan="3"><span class="tag">Scaling off</span></td><td><button data-go="database">Open</button></td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted">The free sender domain allows 5 emails a minute and 10 an hour per subscription. Resources in the same run with the same recipients share one email.</p>
+        <h2>Backup alerts per Automation account</h2>
+        <div class="card flat"><table>
+          <thead><tr><th>Alert</th><th>Automation account</th><th>Notify on</th><th>Recipients</th><th>Enabled</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><strong>info</strong></td><td>my-automation</td><td>All results</td><td>you@example.com</td><td><input type="checkbox" role="switch" aria-label="Enable alert info" id="alertSwitch" checked></td><td><button>Test email</button></td></tr>
+            <tr><td><strong>scaler-alerts</strong></td><td>second-automation</td><td colspan="3"><span class="tag warn">Created when the first app is set up</span></td><td></td></tr>
+          </tbody>
+        </table></div>
+        <div class="notice" id="alertOff" hidden>With this backup alert off, you may get no email when a run fails before the runbook can send its own, in my-automation.</div>
+        <div class="card"><h2>Edit alert · info</h2>
+          <div class="grid">
+            <label>Notify on<select><option>All results</option><option>Failures only</option></select></label>
+            <label>Recipients<input type="email" multiple value="you@example.com"></label>
+          </div>
+          <p class="muted" style="margin-top:.6rem">Applies to every scheduled resource of this Automation account. Recommended setting once per-resource email works: failures only.</p>
+          <div class="row end" style="margin-top:.6rem"><button>Discard</button><button class="filled">Save</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="usage" hidden>
+      <header><h1>Usage and limits</h1><div class="row"><span class="muted">November 2026</span><button>Refresh</button></div></header>
+      <div class="content">
+        <h2>Tenant · Account A</h2>
+        <div class="card"><div class="row between"><h2>Subscription 1111aaaa…</h2><span class="tag ok">Within free minutes</span></div>
+          <p style="margin-top:.8rem"><strong>20.2</strong> of 500 free job minutes <span class="muted">· 42 runs · average 29 s</span></p>
+          <progress max="500" value="20.2" aria-label="Job minutes used in subscription 1111aaaa"></progress>
+          <div style="overflow-x:auto"><table style="margin-top:.8rem"><thead><tr><th>my-automation</th><th>In use</th><th>Limit</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Schedules</td><td>1</td><td><input class="limit" type="number" min="0" value="10" data-limit="p-schedules" data-used="1" aria-label="my-automation schedules limit"></td><td><span class="tag ok" data-state="p-schedules">Available</span></td></tr>
+              <tr><td>Alerts</td><td>1</td><td><input class="limit" type="number" min="0" value="10" data-limit="p-alerts" data-used="1" aria-label="my-automation alerts limit"></td><td><span class="tag ok" data-state="p-alerts">Available</span></td></tr>
+            </tbody></table></div>
+        </div>
+        <div class="card"><div class="row between"><h2>Subscription Sandbox (invented)</h2><span class="tag">No Automation account</span></div>
+          <p class="muted" style="margin-top:.6rem">my-automation would run its resources, so their job minutes count in 1111aaaa….</p></div>
+        <h2>Tenant · Account B</h2>
+        <div class="card"><div class="row between"><h2>Subscription 2222bbbb…</h2><span class="tag">No runs yet</span></div>
+          <p style="margin-top:.8rem"><strong>0</strong> of 500 free job minutes</p>
+          <progress max="500" value="0" aria-label="Job minutes used in subscription 2222bbbb"></progress>
+          <div style="overflow-x:auto"><table style="margin-top:.8rem"><thead><tr><th>second-automation</th><th>In use</th><th>Limit</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Schedules</td><td>1</td><td><input class="limit" type="number" min="0" value="10" data-limit="h-schedules" data-used="1" aria-label="second-automation schedules limit"></td><td><span class="tag ok" data-state="h-schedules">Available</span></td></tr>
+              <tr><td>Alerts</td><td>0</td><td><input class="limit" type="number" min="0" value="10" data-limit="h-alerts" data-used="0" aria-label="second-automation alerts limit"></td><td><span class="tag ok" data-state="h-alerts">Available</span></td></tr>
+            </tbody></table></div>
+        </div>
+        <p class="muted">Minutes are estimated from job start and end times of every Automation account hosted in the subscription. Limits apply to changes made in this app.</p>
+      </div>
+    </section>
+
+    <section data-view="signin" hidden>
+      <header><h1>Set up sign-in</h1><span class="muted">Shown on first start. You can change it later.</span></header>
+      <div class="content">
+        <div class="row">
+          <label class="inline"><input type="radio" name="method" value="cli" checked> Use my Azure CLI session</label>
+          <label class="inline"><input type="radio" name="method" value="own"> Register this app (optional)</label>
+        </div>
+        <div class="card flat"><div style="overflow-x:auto"><table>
+          <thead><tr><th></th><th>Azure CLI session</th><th>Own app registration</th></tr></thead>
+          <tbody>
+            <tr><td>Setup in Azure</td><td><span class="tag ok">None</span></td><td>One registration, once</td></tr>
+            <tr><td>Azure CLI on each PC</td><td>Required</td><td><span class="tag ok">Not needed</span></td></tr>
+            <tr><td>Recommended by Microsoft for production</td><td class="muted">Not stated</td><td><span class="tag ok">Yes</span></td></tr>
+            <tr><td>Name in sign-ins and consent</td><td>Azure CLI</td><td>Azure Plan Scheduler</td></tr>
+            <tr><td>Administrators can control this app alone</td><td>No</td><td><span class="tag ok">Yes</span></td></tr>
+            <tr><td>Other organizations</td><td>Sign in with the CLI</td><td><span class="tag warn">May need administrator consent</span></td></tr>
+            <tr><td>What you can do in Azure</td><td>Your roles</td><td>Your roles (the same)</td></tr>
+          </tbody>
+        </table></div></div>
+
+        <div class="stack" data-method="cli">
+          <div class="card"><h2>Azure CLI</h2>
+            <dl><div><dt>Installed</dt><dd><span class="tag ok">Found</span></dd></div><div><dt>Signed-in tenants</dt><dd>2</dd></div></dl></div>
+        </div>
+
+        <div class="stack" data-method="own" hidden>
+          <div class="row">
+            <label class="inline"><input type="radio" name="how" value="auto" checked> Create it for me</label>
+            <label class="inline"><input type="radio" name="how" value="portal"> I'll use the Azure portal</label>
+            <label class="inline"><input type="radio" name="how" value="existing"> I already have one</label>
+          </div>
+          <div class="card" data-how="auto"><h2>Create the registration</h2>
+            <p class="muted" style="margin-top:.5rem">Uses your Azure CLI session once. Needs permission to register applications.</p>
+            <div class="grid"><label>Name<input value="Azure Plan Scheduler"></label><label>Home tenant<select><option>Account A · 3333cccc…</option><option>Account B · 4444dddd…</option></select></label></div>
+            <dl><div><dt>Accounts</dt><dd>Any organization and personal Microsoft accounts</dd></div><div><dt>Redirect URI</dt><dd>http://localhost</dd></div><div><dt>Permission</dt><dd>Azure Resource Manager · user_impersonation</dd></div><div><dt>Secret</dt><dd>None</dd></div></dl>
+            <div class="row end" style="margin-top:.8rem"><button class="filled">Review and create</button></div>
+          </div>
+          <div class="card" data-how="portal" hidden><h2>Steps in the portal</h2>
+            <ol>
+              <li>Microsoft Entra ID › App registrations › New registration.</li>
+              <li>Name it and choose accounts in any organizational directory and personal Microsoft accounts.</li>
+              <li>Authentication › Add a platform › Mobile and desktop applications › <strong>http://localhost</strong>.</li>
+              <li>Authentication › Advanced settings › Allow public client flows: Yes.</li>
+              <li>API permissions › Azure Service Management › delegated <strong>user_impersonation</strong>.</li>
+              <li>Copy the Application (client) ID. Do not create a secret.</li>
+            </ol>
+            <div class="grid"><label>Application (client) ID<input placeholder="00000000-0000-0000-0000-000000000000"></label></div>
+          </div>
+          <div class="card" data-how="existing" hidden><h2>Use an existing registration</h2>
+            <div class="grid"><label>Application (client) ID<input placeholder="00000000-0000-0000-0000-000000000000"></label></div>
+          </div>
+          <div class="card flat"><table>
+            <thead><tr><th>Tenant</th><th>Test</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Account A</td><td><span class="tag">Not tested</span></td><td><button>Test sign-in</button></td></tr>
+              <tr><td>Account B</td><td><span class="tag">Not tested</span></td><td><button>Test sign-in</button></td></tr>
+            </tbody>
+          </table></div>
+          <p class="muted">If a test fails, the app keeps using the Azure CLI session.</p>
+        </div>
+        <div class="row end"><button data-go="apps">Skip for now</button><button class="filled" data-go="apps">Continue</button></div>
+      </div>
+    </section>
+
+    <section data-view="accounts" hidden>
+      <header><h1>Accounts</h1><div class="row"><button data-go="signin">Sign-in method</button><button class="filled">Sign in to another account</button></div></header>
+      <div class="content">
+        <div class="card flat"><table>
+          <thead><tr><th>Sign-in</th><th>Tenant</th><th>Subscription</th><th>Automation account</th><th>Session</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><strong>Account A</strong></td><td>3333cccc…</td><td>1111aaaa…</td><td>my-automation</td><td><span class="tag ok">Active</span></td><td><button>Sign out</button></td></tr>
+            <tr><td><strong>Account A</strong></td><td>3333cccc…</td><td>Sandbox (invented)</td><td class="muted">Uses my-automation</td><td><span class="tag ok">Active</span></td><td></td></tr>
+            <tr><td><strong>Account B</strong></td><td>4444dddd…</td><td>2222bbbb…</td><td><span class="tag warn">Not created</span></td><td><span class="tag ok">Active</span></td><td><button>Sign out</button></td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted">Sign-in happens in the browser. The app never asks for or stores passwords or client secrets.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+<script>
+  let step = 0;
+  const all = s => document.querySelectorAll(s);
+  const byId = id => document.getElementById(id);
+  function showStep() {
+    all('[data-step]').forEach(e => e.hidden = +e.dataset.step !== step);
+    all('.steps li').forEach((e, i) => e.classList.toggle('on', i === step));
+    byId('prev').disabled = step === 0;
+    byId('next').hidden = step === 3;
+  }
+  all('[data-go]').forEach(b => b.addEventListener('click', () => {
+    const target = b.dataset.go;
+    all('[data-view]').forEach(v => v.hidden = v.dataset.view !== target);
+    const menu = ['setup', 'detail', 'database', 'server'].includes(target) ? 'apps' : target === 'signin' ? 'accounts' : target;
+    all('nav button').forEach(n => n.dataset.go === menu ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
+    if (target === 'setup') { step = 0; showStep(); }
+  }));
+  all('[data-tab]').forEach(b => b.addEventListener('click', () => {
+    all('[data-tab]').forEach(t => t.setAttribute('aria-pressed', String(t === b)));
+    all('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+  }));
+  all('input[name=source]').forEach(r => r.addEventListener('change', () =>
+    all('[data-source]').forEach(e => e.hidden = e.dataset.source !== r.value)));
+  for (const name of ['method', 'how'])
+    all(`input[name=${name}]`).forEach(r => r.addEventListener('change', () =>
+      all(`[data-${name}]`).forEach(e => e.hidden = e.dataset[name] !== r.value)));
+  byId('alertSwitch').addEventListener('change', e => byId('alertOff').hidden = e.target.checked);
+  all('[data-limit]').forEach(i => i.addEventListener('input', () => {
+    const key = i.dataset.limit, full = +i.dataset.used >= +i.value;
+    const state = document.querySelector(`[data-state="${key}"]`);
+    state.textContent = full ? 'Limit reached' : 'Available';
+    state.className = full ? 'tag warn' : 'tag ok';
+    all(`[data-show="${key}"]`).forEach(e => e.textContent = i.value);
+  }));
+  // Sample DTU catalog: [objective, DTU, largest max size in GB]. The app reads it from Azure.
+  const catalog = {
+    Basic: [['Basic', 5, 2]],
+    Standard: [['S0', 10, 250], ['S1', 20, 250], ['S2', 50, 250], ['S3', 100, 1024]],
+    Premium: [['P1', 125, 1024], ['P2', 250, 1024]]
+  };
+  all('[data-sku]').forEach(group => {
+    const tier = group.querySelector('[data-tier]'), dtu = group.querySelector('[data-dtu]'), gb = group.querySelector('[data-gb]');
+    const clamp = () => { gb.max = catalog[tier.value][dtu.selectedIndex][2]; if (+gb.value > +gb.max) gb.value = gb.max; };
+    const fill = () => { dtu.replaceChildren(...catalog[tier.value].map(([name, units]) => new Option(`${units} DTU (${name})`, name))); clamp(); };
+    tier.addEventListener('change', fill); dtu.addEventListener('change', clamp); gb.addEventListener('change', clamp); fill();
+  });
+  byId('dbScaling').addEventListener('change', e => {
+    byId('dbOptions').hidden = !e.target.checked;
+    byId('dbOff').hidden = e.target.checked;
+    all('[data-needs-scaling]').forEach(b => b.disabled = !e.target.checked);
+  });
+  byId('subFilter').addEventListener('change', e =>
+    all('tr[data-sub]').forEach(r => r.hidden = e.target.value !== '' && r.dataset.sub !== e.target.value));
+  const setPower = on => {
+    byId('serverPower').checked = on;
+    byId('serverOptions').hidden = !on;
+    byId('serverOff').hidden = on;
+    all('[data-needs-power]').forEach(b => b.disabled = !on);
+  };
+  byId('serverPower').addEventListener('change', e => setPower(e.target.checked));
+  all('[data-engine]').forEach(b => b.addEventListener('click', () => {
+    const mysql = b.dataset.engine === 'mysql';
+    byId('serverName').textContent = mysql ? 'shop-mysql' : 'inventory-pg';
+    byId('serverEngine').textContent = (mysql ? 'MySQL' : 'PostgreSQL') + ' flexible server';
+    byId('serverLimit').textContent = mysql
+      ? 'Azure starts it again after 30 days stopped. A server with a read replica cannot be stopped.'
+      : 'Azure starts it again after 7 days stopped. It may also restart briefly for monthly maintenance.';
+    byId('replicaCheck').hidden = !mysql;
+    setPower(false);
+  }));
+  byId('prev').onclick = () => { step--; showStep(); };
+  byId('next').onclick = () => { step++; showStep(); };
+  showStep();
+</script>
+</body>
+</html>

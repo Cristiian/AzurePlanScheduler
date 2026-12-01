@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "automationAccountName": { "value": "my-automation" },
+    "location": { "value": "eastus" },
+    "planName": { "value": "my-app-plan" },
+    "siteName": { "value": "my-app" },
+    "scalerAppsJson": {
+      "value": "[{\"SubscriptionId\":\"<subscription-id>\",\"ResourceGroup\":\"my-app-rg\",\"Plan\":\"my-app-plan\",\"Site\":\"my-app\",\"UpSku\":\"B1\",\"UpTier\":\"Basic\",\"DownSku\":\"F1\",\"DownTier\":\"Free\",\"AlwaysOn\":true}]"
+    },
+    "runbookContentUri": {
+      "value": "https://raw.githubusercontent.com/<your-org>/<your-repo>/main/automation-template/runbook/Scale-AppServicePlan.ps1"
+    },
+    "notifyEmail": { "value": "you@example.com" },
+    "upStart": { "value": "2026-12-07T07:00:00-06:00" },
+    "downStart": { "value": "2026-12-07T21:00:00-06:00" },
+    "timeZone": { "value": "America/Mexico_City" }
+  }
+}

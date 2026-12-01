@@ -1,0 +1,13 @@
+[
+  {
+    "SubscriptionId": "<subscription-id>",
+    "ResourceGroup": "my-app-rg",
+    "Plan": "my-app-plan",
+    "Site": "my-app",
+    "UpSku": "B1",
+    "UpTier": "Basic",
+    "DownSku": "F1",
+    "DownTier": "Free",
+    "AlwaysOn": true
+  }
+]

@@ -1,0 +1,27 @@
+# Secrets and local configuration: never commit
+.local/
+apps.conf
+notify.conf
+.msmtprc
+.env
+*.pfx
+*.p12
+*.pem
+*.key
+*.local.json
+*.local.psd1
+*.local.md
+automation-template/bicep/main.parameters.json
+.claude/settings.local.json
+
+# Logs
+*.log
+
+# .NET and release output
+bin/
+obj/
+publish/
+dist/
+TestResults/
+.vs/
+*.user

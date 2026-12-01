@@ -1,0 +1,175 @@
+# Build plan
+
+Steps to build Azure Plan Scheduler. Rules and screens are in
+[ui-draft/DESIGN.md](ui-draft/DESIGN.md); the release pipeline is in
+[docs/RELEASE.md](docs/RELEASE.md).
+
+- **(you)**: needs the repository or Azure owner.
+- **[Azure]**: changes live resources. Preview first and confirm.
+
+A phase is finished when its **Done when** line is true.
+
+## Done already
+
+- [x] Automation scaler running on the first account
+- [x] Deployment script with preview for a second account
+- [x] Design, mockup, release pipeline design
+- [x] README, CLAUDE.md, ignore rules
+- [x] Router scripts moved out of the repository
+- [x] Mockup screens approved
+- [x] Name chosen: `AzurePlanScheduler` (repository renamed)
+
+## Phase 0: Decisions and housekeeping
+
+- [ ] **(you)** Keep or replace the real resource names in the public files
+- [ ] First commit and push, after scanning for secrets and identifiers
+- [ ] **(you)** Confirm the router cron jobs are off
+- [ ] **(you)** [Azure] Delete the router secret and its role assignments
+
+**Done when:** the repository is on GitHub and the old router access is gone.
+
+## Phase 1: Foundation
+
+- [ ] Create `AzurePlanScheduler.slnx` with `Scaler.Core`, `Scaler.Wpf`,
+      `Scaler.Tests` (.NET 10)
+- [ ] Set up MVVM (CommunityToolkit.Mvvm) and dependency injection
+- [ ] Theme: `ng-material-kit` colors as resource dictionaries, light and dark
+- [ ] Main window with side menu and empty screens
+- [ ] Local settings storage: accounts, limits, monthly usage
+- [ ] Error handling and logging that never records tokens
+- [ ] `--smoke-test` argument
+- [ ] Add `.github/workflows/ci.yml`
+- [ ] **(you)** Repository settings: rules for `main`, secret push protection
+
+**Done when:** the empty app starts and `ci` passes.
+
+## Phase 2: Sign-in and resource list (read-only)
+
+- [ ] Check that the Azure SDK libraries cover each call the design needs
+- [ ] Sign in through the Azure CLI (`AzureCliCredential`), one tenant at a time;
+      show how to sign in when a session is missing
+- [ ] First-start **Set up sign-in** screen: compare both methods, choose or skip
+- [ ] Optional registration: create it (preview, confirm), portal steps, or paste
+      an existing client ID
+- [ ] **(you)** [Azure] Register the app, only if you choose that method
+- [ ] Browser sign-in with the client ID; test each tenant; fall back to the CLI
+- [ ] Confirm the account type setting with a personal Microsoft account, and what
+      consent other organizations require
+- [ ] List tenants and subscriptions
+- [ ] List App Service plans and apps
+- [ ] List SQL databases; mark DTU, vCore and elastic pool ones
+- [ ] List PostgreSQL and MySQL flexible servers
+- [ ] Resources screen with subscription filter
+- [ ] Accounts screen: Automation account per subscription, disabled subscriptions
+
+**Done when:** both accounts show their resources and nothing was changed.
+
+## Phase 3: Details and checks (read-only)
+
+- [ ] App detail: overview and current settings
+- [ ] Database detail: current service level, DTU, maximum size, backups
+- [ ] Server detail: engine and state
+- [ ] Read schedules, schedule links, runbooks and alerts
+- [ ] Checks that match `verify.ps1`, including unused credentials with roles
+- [ ] Run history
+- [ ] Usage: job minutes per hosting subscription, all result pages, monthly totals
+
+**Done when:** the app's results match `verify.ps1` on the live account.
+
+## Phase 4: Runbook version 2
+
+- [ ] Confirm which PowerShell runtime Azure Automation currently supports
+- [ ] Define the `ScalerApps` format: `Schedule`, resource type, per-resource settings
+- [ ] Add the `Schedule` parameter
+- [ ] Other-tier options: skip, restore later, always apply
+- [ ] Checks that block F1; never leave Always On off after a rejected change
+- [ ] Handle instance count
+- [ ] Save settings before a change; keep 10; never overwrite the good copy
+- [ ] Confirm the size limit of Automation variables
+- [ ] One result per resource in the job output
+- [ ] Tests for the decision logic (Pester)
+- [ ] Update `deploy-rest.ps1` for the new format and schedule names
+
+**Done when:** tests pass and a test job works on a test resource.
+
+## Phase 5: Setup wizard, first deployment
+
+- [ ] Wizard: app and Automation account, schedule, review, apply and test
+- [ ] Check permission to assign roles
+- [ ] Preview of every change, with cost notice
+- [ ] [Azure] Apply to the second account's test app
+- [ ] [Azure] Test scale up and scale down
+- [ ] [Azure] Enable the schedule
+- [ ] Check the first scheduled runs the next day
+- [ ] **(you)** Decide whether the test app stays scheduled (it adds cost)
+
+**Done when:** the test app scales on schedule, set up only through the app.
+
+## Phase 6: Manage from the app
+
+- [ ] Schedules: create, edit, enable, delete, add and move resources
+- [ ] Block different schedules for apps on the same plan
+- [ ] Schedule and alert limits per Automation account
+- [ ] Manual scale up and down, restart and stop
+- [ ] Plan and App Service settings, showing old and new values before saving
+- [ ] Backup alerts: edit, enable or disable, test
+- [ ] Remove a resource: delete the roles the app granted
+- [ ] [Azure] Move the production account: new runbook and variable, new schedules,
+      remove the old two
+- [ ] Check that only one set of schedules runs
+
+**Done when:** production runs on version 2 for one full week without failures.
+
+## Phase 7: Email per resource
+
+- [ ] Confirm the role needed to send with a managed identity, and the price
+- [ ] [Azure] Create the email service and sender domain in each tenant
+- [ ] Runbook: success, failure and skipped; group by recipients
+- [ ] Respect sending limits; an email error never fails the scaling
+- [ ] Notification screens and test email
+- [ ] Set backup alerts to failures only
+
+**Done when:** each result type reaches its recipients.
+
+## Phase 8: SQL databases, DTU only (optional per database)
+
+- [ ] **(you)** Provide a test database
+- [ ] Define and test a custom role that cannot delete databases
+- [ ] Read available DTU levels and sizes from Azure
+- [ ] Checks: used space, backup retention, never convert to or from vCore
+- [ ] Runbook: change level, save and restore previous settings
+- [ ] Earlier scale-down run, before the hour
+- [ ] Database screen: switch off by default, saved settings, restore
+
+**Done when:** a test database goes down and back to its previous settings.
+
+## Phase 9: PostgreSQL and MySQL (optional per server)
+
+- [ ] **(you)** Provide test servers
+- [ ] Confirm charges while stopped, API calls, permissions and replica or high
+      availability limits
+- [ ] Runbook: check state, stop and start in the right order
+- [ ] Earlier start run, without waiting inside a job
+- [ ] Server screen: offline warning, apps that use the server
+
+**Done when:** a test server stops and starts on schedule.
+
+## Phase 10: Release
+
+Can start after phase 3 to ship a read-only preview.
+
+- [ ] Add `.github/workflows/release.yml`
+- [ ] **(you)** Create the `release` environment and tag rules
+- [ ] Pin actions to commit SHAs
+- [ ] Test the exe on a Windows PC without .NET
+- [ ] User guide in the README, including how to verify a download
+- [ ] First release `v0.1.0`
+- [ ] Decide on code signing
+
+**Done when:** a downloaded release runs and its attestation verifies.
+
+## At the end
+
+- [ ] **(you)** Keep or delete the `AzurePlanScheduler-legacy` folder and
+      `.local/original/`
+- [ ] Retire `deploy.ps1` and Bicep, or update them for version 2
