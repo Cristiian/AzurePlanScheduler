@@ -1,0 +1,19 @@
+<!-- Colors from ng-material-kit (cyan primary), dark. Light.xaml has the same keys. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Brush.Background" Color="#171D1D" />
+    <SolidColorBrush x:Key="Brush.Card" Color="#0E1415" />
+    <SolidColorBrush x:Key="Brush.Border" Color="#3F4948" />
+    <SolidColorBrush x:Key="Brush.Text" Color="#DDE4E3" />
+    <SolidColorBrush x:Key="Brush.Muted" Color="#BEC9C8" />
+    <SolidColorBrush x:Key="Brush.Hover" Color="#252B2B" />
+    <SolidColorBrush x:Key="Brush.Primary" Color="#4CDADA" />
+    <SolidColorBrush x:Key="Brush.OnPrimary" Color="#003737" />
+    <SolidColorBrush x:Key="Brush.Selected" Color="#244CDADA" />
+    <SolidColorBrush x:Key="Brush.Success" Color="#7FD99A" />
+    <SolidColorBrush x:Key="Brush.SuccessBackground" Color="#123321" />
+    <SolidColorBrush x:Key="Brush.Warning" Color="#F2C46A" />
+    <SolidColorBrush x:Key="Brush.WarningBackground" Color="#3A2A06" />
+    <SolidColorBrush x:Key="Brush.Info" Color="#8FD0F4" />
+    <SolidColorBrush x:Key="Brush.InfoBackground" Color="#0D2C3D" />
+</ResourceDictionary>

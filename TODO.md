@@ -21,8 +21,9 @@ A phase is finished when its **Done when** line is true.
 
 ## Phase 0: Decisions and housekeeping
 
-- [ ] **(you)** Keep or replace the real resource names in the public files
-- [ ] First commit and push, after scanning for secrets and identifiers
+- [x] Real resource names replaced with generic ones
+- [x] First commit, after scanning for secrets and identifiers
+- [x] First push approved
 - [ ] **(you)** Confirm the router cron jobs are off
 - [ ] **(you)** [Azure] Delete the router secret and its role assignments
 
@@ -30,15 +31,15 @@ A phase is finished when its **Done when** line is true.
 
 ## Phase 1: Foundation
 
-- [ ] Create `AzurePlanScheduler.slnx` with `Scaler.Core`, `Scaler.Wpf`,
+- [x] Create `AzurePlanScheduler.slnx` with `Scaler.Core`, `Scaler.Wpf`,
       `Scaler.Tests` (.NET 10)
-- [ ] Set up MVVM (CommunityToolkit.Mvvm) and dependency injection
-- [ ] Theme: `ng-material-kit` colors as resource dictionaries, light and dark
-- [ ] Main window with side menu and empty screens
-- [ ] Local settings storage: accounts, limits, monthly usage
-- [ ] Error handling and logging that never records tokens
-- [ ] `--smoke-test` argument
-- [ ] Add `.github/workflows/ci.yml`
+- [x] Set up MVVM (CommunityToolkit.Mvvm) and dependency injection
+- [x] Theme: `ng-material-kit` colors as resource dictionaries, light and dark
+- [x] Main window with side menu and empty screens
+- [x] Local settings storage: accounts, limits, monthly usage
+- [x] Error handling and logging that never records tokens
+- [x] `--smoke-test` argument
+- [x] Add `.github/workflows/ci.yml` (not run yet: nothing pushed)
 - [ ] **(you)** Repository settings: rules for `main`, secret push protection
 
 **Done when:** the empty app starts and `ci` passes.
@@ -161,7 +162,8 @@ Can start after phase 3 to ship a read-only preview.
 - [ ] Add `.github/workflows/release.yml`
 - [ ] **(you)** Create the `release` environment and tag rules
 - [ ] Pin actions to commit SHAs
-- [ ] Test the exe on a Windows PC without .NET
+- [ ] Test the main exe on a Windows PC without .NET, and the small one on a PC
+      with the .NET 10 Desktop Runtime
 - [ ] User guide in the README, including how to verify a download
 - [ ] First release `v0.1.0`
 - [ ] Decide on code signing

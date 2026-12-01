@@ -10,7 +10,7 @@ Cuts Azure cost by scaling resources on a schedule. Repository:
 | Azure Automation scaler (App Service B1/F1 and Always On) | In production on one account, with the app list written inside the runbook |
 | Second account (test app) | Deployment previewed with `deploy-rest.ps1`, never applied |
 | OpenWRT router scripts | Retired and moved out of the repository, to the sibling folder `AzurePlanScheduler-legacy`. Their fate is decided at the end |
-| WPF desktop app | Design and mockup only, no code yet |
+| WPF desktop app | Phase 1 built: empty screens, themes, settings, logging. No Azure calls yet |
 
 ## Layout
 
@@ -24,7 +24,7 @@ Cuts Azure cost by scaling resources on a schedule. Repository:
 | `verify.ps1` | Read-only report of a live setup |
 | `README.md`, `AZURE-AUTOMATION.md` | Project overview; manual portal guide |
 | `.local/original/` | Ignored copy of earlier files with real values |
-| `src/`, `tests/` | Planned: `Scaler.Core`, `Scaler.Wpf`, `Scaler.Tests` |
+| `src/`, `tests/` | `Scaler.Core` (no UI), `Scaler.Wpf`, `Scaler.Tests` |
 
 ## Rules
 
@@ -71,12 +71,12 @@ Cuts Azure cost by scaling resources on a schedule. Repository:
 Get-Help .\automation-template\deploy-rest.ps1 -Examples
 ```
 
-Once the solution exists:
-
 ```powershell
-dotnet build AzurePlanScheduler.slnx
-dotnet test  AzurePlanScheduler.slnx
+dotnet test AzurePlanScheduler.slnx
+dotnet run --project src/Scaler.Wpf
 ```
+
+The publish and start-up check used for releases are in `docs/RELEASE.md`.
 
 ## Pitfalls already hit
 
@@ -89,6 +89,10 @@ dotnet test  AzurePlanScheduler.slnx
   `Web Plan Contributor` covers only the plan.
 - The current runbook turns Always On off before asking for F1, so a rejected
   change leaves it off. `DESIGN.md` describes the fix.
+
+- Tests and render tools must not create the `App` class: processing its
+  dispatcher runs the real start-up. Use a plain `Application`, and pass a
+  temporary `AppPaths` so user files are not touched.
 
 ## Verified or not
 

@@ -1,8 +1,8 @@
 # Release pipeline design
 
 Builds `AzurePlanScheduler.exe` with GitHub Actions and publishes it as a GitHub
-Release. **Design only:** add the workflow files together with the first WPF
-solution, since they would fail without it.
+Release, in two variants. `ci.yml` is in the repository; **`release.yml` is still
+design only** and is added in the release phase.
 
 ## Flow
 
@@ -23,15 +23,28 @@ nothing.
 
 | Topic | Choice |
 |---|---|
-| Output | One self-contained `win-x64` exe; users need no .NET install |
+| Main download | One compressed, self-contained `win-x64` exe; users need no .NET install |
+| Second download | One small `win-x64` exe that needs the .NET 10 Desktop Runtime |
+| Languages | English only (`SatelliteResourceLanguages` in the app project) |
 | Trimming | Off: WPF does not support it |
 | Version | SemVer from the tag; `v1.2.0-beta.1` becomes a pre-release |
-| Files | `AzurePlanScheduler-<version>-win-x64.exe` and its `.sha256` |
+| Files | `AzurePlanScheduler-<version>-win-x64.exe` (main), `AzurePlanScheduler-<version>-win-x64-requires-dotnet.exe`, each with a `.sha256` |
 | Release tool | `gh release create`, no third-party release action |
 | Signing | None at first (see below) |
 | Secrets | None. The app embeds no secret and the pipeline needs only `GITHUB_TOKEN` |
 | Cost | Standard runners are free for public repositories; private ones consume included usage |
 | Auto-update | Out of scope for the first version |
+
+## Sizes
+
+Measured on one PC with the first-phase app (empty screens). `EnableCompressionInSingleFile`
+works only for the self-contained build.
+
+| Build | Size | Start-up check, repeat runs |
+|---|---|---|
+| Self-contained, all languages | 140.3 MB | 650 ms |
+| Self-contained, English, compressed | 61.7 MB | 798 ms |
+| Needs the runtime | 0.8 MB | 647 ms |
 
 ## What the code must provide
 
@@ -106,25 +119,30 @@ jobs:
 
       - run: dotnet test AzurePlanScheduler.slnx -c Release
 
-      - name: Publish
+      - name: Publish both variants
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.value }}
-        run: >
-          dotnet publish src/Scaler.Wpf/Scaler.Wpf.csproj -c Release -r win-x64
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:Version=$env:VERSION
-          -o publish
+        run: |
+          $common = 'src/Scaler.Wpf/Scaler.Wpf.csproj', '-c', 'Release', '-r', 'win-x64',
+            '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
+            "-p:Version=$env:VERSION"
+
+          dotnet publish @common --self-contained true -p:EnableCompressionInSingleFile=true -o publish/standalone
+          if ($LASTEXITCODE -ne 0) { throw 'Self-contained publish failed' }
+
+          dotnet publish @common --self-contained false -o publish/requires-dotnet
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime-dependent publish failed' }
 
       - name: Smoke test
         shell: pwsh
         run: |
-          $p = Start-Process publish/AzurePlanScheduler.exe -ArgumentList '--smoke-test' -PassThru
-          $null = $p.Handle   # keeps ExitCode readable after the process ends
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Smoke test timed out' }
-          if ($p.ExitCode -ne 0) { throw "Smoke test exit code $($p.ExitCode)" }
+          foreach ($variant in 'standalone', 'requires-dotnet') {
+            $p = Start-Process "publish/$variant/AzurePlanScheduler.exe" -ArgumentList '--smoke-test' -PassThru
+            $null = $p.Handle   # keeps ExitCode readable after the process ends
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "$variant smoke test timed out" }
+            if ($p.ExitCode -ne 0) { throw "$variant smoke test exit code $($p.ExitCode)" }
+          }
 
       - name: Package
         shell: pwsh
@@ -132,10 +150,14 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           New-Item -ItemType Directory dist | Out-Null
-          $name = "AzurePlanScheduler-$env:VERSION-win-x64.exe"
-          Copy-Item publish/AzurePlanScheduler.exe "dist/$name"
-          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name" | Set-Content "dist/$name.sha256" -Encoding ascii
+          $base = "AzurePlanScheduler-$env:VERSION-win-x64"
+          $files = @{ 'standalone' = "$base.exe"; 'requires-dotnet' = "$base-requires-dotnet.exe" }
+          foreach ($variant in $files.Keys) {
+            $name = $files[$variant]
+            Copy-Item "publish/$variant/AzurePlanScheduler.exe" "dist/$name"
+            $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
+            "$hash  $name" | Set-Content "dist/$name.sha256" -Encoding ascii
+          }
 
       - uses: actions/attest@v4
         if: github.ref_type == 'tag'
@@ -195,6 +217,11 @@ Approve the `release` job, check the draft, then publish it.
 **Bad release:** mark it as pre-release or delete it, fix, and publish a new patch
 version. Never reuse a tag.
 
+## Which download
+
+Take the main exe. Take the `requires-dotnet` one only if the PC already has the
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+
 ## Checking a download
 
 ```powershell
@@ -212,8 +239,10 @@ signing step between **Smoke test** and **Package**.
 
 ## Not yet tested
 
-The workflows have never run. Check the action versions again when adding them,
-and test the exe on a Windows PC without .NET installed.
+Neither workflow has run on GitHub. The publish, smoke test and package steps
+have run on one PC that has the .NET runtime. Check the action versions again
+when adding `release.yml`, test the main exe on a Windows PC without .NET, and
+the small one on a PC with only the Desktop Runtime.
 
 ## Sources
 

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Scaler.Core/Scaler.Core.csproj" />
+    <Project Path="src/Scaler.Wpf/Scaler.Wpf.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Scaler.Tests/Scaler.Tests.csproj" />
+  </Folder>
+</Solution>

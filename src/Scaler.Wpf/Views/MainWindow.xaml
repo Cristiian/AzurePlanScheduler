@@ -1,0 +1,62 @@
+<Window x:Class="Scaler.Wpf.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Azure Plan Scheduler"
+        Width="1100" Height="720" MinWidth="820" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True">
+    <Grid Background="{DynamicResource Brush.Background}"
+          TextElement.Foreground="{DynamicResource Brush.Text}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Side menu -->
+        <Border Style="{StaticResource SideBar}">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Style="{StaticResource BrandArea}">
+                    <TextBlock Text="Azure Plan Scheduler" FontWeight="SemiBold" FontSize="15" />
+                </Border>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="16">
+                    <TextBlock Text="Theme" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <ListBox ItemsSource="{Binding Themes}"
+                             SelectedItem="{Binding Theme}"
+                             Style="{StaticResource SegmentList}"
+                             AutomationProperties.Name="Theme" />
+                </StackPanel>
+
+                <ListBox ItemsSource="{Binding Pages}"
+                         SelectedItem="{Binding SelectedPage}"
+                         Style="{StaticResource NavigationList}"
+                         AutomationProperties.Name="Main menu" />
+            </DockPanel>
+        </Border>
+
+        <!-- Page -->
+        <DockPanel Grid.Column="1">
+            <Border DockPanel.Dock="Top" Style="{StaticResource Header}">
+                <TextBlock Text="{Binding SelectedPage.Title}" FontSize="19" FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+            </Border>
+
+            <Border DockPanel.Dock="Top" Style="{StaticResource WarningBar}">
+                <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
+            </Border>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <Border Style="{StaticResource Card}" Margin="24" VerticalAlignment="Top">
+                    <StackPanel HorizontalAlignment="Center" Margin="0,40">
+                        <TextBlock Text="{Binding SelectedPage.EmptyTitle}" FontSize="17"
+                                   FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding SelectedPage.EmptyDetail}"
+                                   Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                   TextAlignment="Center" MaxWidth="460" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

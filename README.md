@@ -10,7 +10,7 @@ on weekends.
 |---|---|
 | Azure Automation scaler for App Service (tier and Always On) | Working |
 | Deployment templates | CLI script previewed; not yet applied. PowerShell module and Bicep versions not run |
-| Windows desktop app (WPF, .NET 10) | Design and clickable mockup; no code yet |
+| Windows desktop app (WPF, .NET 10) | First phase built: window, themes, settings and logging. It does not connect to Azure yet |
 | Release pipeline | Designed; not yet added |
 
 ## Planned app
@@ -36,11 +36,24 @@ file in a browser).
 | [`ui-draft/`](ui-draft/DESIGN.md) | App design and mockup |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Release pipeline for the exe |
 | [`TODO.md`](TODO.md) | Steps to build the app |
+| `src/`, `tests/` | The app and its tests |
 | `CLAUDE.md` | Instructions for Claude Code |
 
 Resource names in the guides and mockup (such as `my-app`) are examples.
 
-## Quick start
+## Build the app
+
+Needs Windows and the .NET 10 SDK.
+
+```powershell
+dotnet test AzurePlanScheduler.slnx
+```
+
+```powershell
+dotnet run --project src/Scaler.Wpf
+```
+
+## Quick start: the scaler without the app
 
 Requirements: Windows PowerShell 5.1 or later, the Azure CLI, and permission to
 assign roles on the resources.
