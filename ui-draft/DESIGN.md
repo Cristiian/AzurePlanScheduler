@@ -44,25 +44,48 @@ settings and connection strings are left out because they hold secrets.
 
 ## Sign-in and permissions
 
-First start shows **Set up sign-in**, reachable later from Accounts.
+First start shows **Set up sign-in**, reachable later from Accounts. Each tenant
+chooses its own method, so tenants do not depend on each other.
 
 | Method | How |
 |---|---|
-| Azure CLI session (default) | `AzureCliCredential` with `TenantId` or `Subscription`. Needs the CLI and `az login`, no registration |
-| Own app registration (optional) | `InteractiveBrowserCredential` with the app's client ID, system browser |
+| Azure CLI session (default) | `AzureCliCredential` with `Subscription`. Needs the CLI and `az login`, no registration |
+| Own app registration (optional) | `InteractiveBrowserCredential` with the tenant's client ID, system browser |
 
-The step can be skipped. If the registration test fails, the app keeps using the
-CLI.
+The step can be skipped. A tenant with a registration lists its subscriptions
+through it; every other tenant comes from `az account list`. A tenant that fails
+is reported and does not hide the others.
 
-The subscriptions come from `az account list`; each is read with its own
-credential, naming the subscription.
+The sign-in screen has one entry per tenant: those saved, those the Azure CLI
+knows, and any added by ID. For each:
 
-With an own registration, one client ID serves several tenants, one account in
-each. The sign-in screen lists the saved tenants and those the Azure CLI knows;
-any other is added by its ID. A tenant is tested and saved, and stays saved until
-removed. The screen checks each saved sign-in without opening a browser.
-Removing a tenant deletes its record; its entry in the token cache stays. The
-method applies to the whole app: tenants cannot use different methods.
+- **Create** makes a registration in that tenant and fills in its client ID.
+- **Sign in** saves the tenant only when it works; a failure changes nothing.
+- **Use the Azure CLI for this tenant** keeps the client ID for later.
+- **Remove registration** forgets the client ID and the sign-in record. The entry
+  in the token cache stays.
+
+Saved sign-ins are checked without opening a browser. While one answers for the
+client ID shown, **Create** and **Sign in** are disabled; **Create** stays
+available if the ID is shared with another tenant. One account per tenant. Two
+tenants may share a client ID; the screen then says that both depend on one
+registration.
+
+### Add an account
+
+Offered on Accounts and on the sign-in screen, only when the Azure CLI is
+installed. It runs `az login` without a console, so a new account's tenants appear
+with no ID to type. For that command alone the app sets
+`AZURE_CORE_LOGIN_EXPERIENCE_V2=off` (no subscription question) and
+`AZURE_CORE_ENABLE_BROKER_ON_WINDOWS=false` (browser instead of the Windows
+account window). The CLI's default subscription is read before and set back after.
+An account without a subscription is not listed. The installed CLI (2.92) reads
+both variables. A sign-in from the button has run with an account that has no
+subscription, and the CLI's message was shown; adding an account with one, and
+setting the default back afterwards, are still to be tried.
+
+- <https://learn.microsoft.com/en-us/cli/azure/authenticate-azure-cli-interactively>
+- <https://learn.microsoft.com/en-us/cli/azure/azure-cli-configuration>
 
 ### Advantages of an own registration
 
@@ -82,7 +105,7 @@ narrow what the app can do: `user_impersonation` acts with the user's Azure role
 
 | Setting | Value |
 |---|---|
-| Accounts | Any organization and personal Microsoft accounts (`AzureADandPersonalMicrosoftAccount`); confirm by testing both current tenants |
+| Accounts | Any organization and personal Microsoft accounts (`AzureADandPersonalMicrosoftAccount`). A single-tenant setting is still to be tried with personal accounts |
 | Platform | Mobile and desktop applications, `http://localhost` |
 | Public client flows | Allowed |
 | Permission | Azure Resource Manager (`797f4846-ba00-4fd7-ba43-dac1f8f63013`), delegated `user_impersonation` (`41094075-9dad-400e-a0bd-54e686782033`) |
@@ -98,8 +121,13 @@ in local settings, not in the repository.
 Browser sign-in keeps tokens in the encrypted cache of Azure Identity. The app
 stores only the record naming the account, one file per tenant. The browser
 sign-in saves tokens without Continuous Access Evaluation, so the app always asks
-for that kind, including for the Azure libraries. Creating the registration,
-signing in with it and reading resources have been tried in one tenant.
+for that kind, including for the Azure libraries. One registration has been
+created, signed in to from two tenants and used to read both; one tenant on it and
+the other on the CLI has been read too. A separate registration in a second tenant
+is still to be tried.
+
+A sign-in that names no tenant was tried with a personal account and refused by
+Microsoft, so a tenant is chosen from the CLI list or typed.
 
 - <https://learn.microsoft.com/en-us/graph/api/application-post-applications>
 - <https://learn.microsoft.com/en-us/graph/api/resources/apiapplication>

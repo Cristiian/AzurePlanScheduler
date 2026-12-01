@@ -56,11 +56,11 @@ public sealed class MainViewModelTests
         Assert.Same(app.SignIn, model.CurrentPage);
         Assert.True(model.CanGoBack);
 
-        app.SignIn.SkipCommand.Execute(null);
+        app.SignIn.DoneCommand.Execute(null);
 
         Assert.True(app.Settings.Current.SignIn.SetupDone);
         Assert.Same(one, model.CurrentPage);
-        Assert.Equal(SignInMethod.AzureCli, app.Settings.Current.SignIn.Method);
+        Assert.Empty(app.Settings.Current.Accounts);
     }
 
     [Fact]

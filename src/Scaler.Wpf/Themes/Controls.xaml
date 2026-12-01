@@ -403,6 +403,18 @@
         <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
 
+    <!-- A line of text that takes no room while it is empty. -->
+    <Style x:Key="OptionalText" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Primary}" />
+        <Style.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- The result of a check, colored by the State of its data. -->
     <Style x:Key="CheckTag" TargetType="Border">
         <Setter Property="Padding" Value="10,2" />

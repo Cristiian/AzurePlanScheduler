@@ -32,19 +32,7 @@ public sealed class AzureCliSubscriptionSource : ICliSubscriptionSource
             return new SubscriptionList(false, [], "The Azure CLI was not found on this PC.");
         }
 
-        // The arguments are fixed text; nothing typed by a user reaches the command line.
-        var start = new ProcessStartInfo
-        {
-            FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
-            Arguments = $"/d /s /c \"\"{cli}\" account list --all --output json\"",
-            WorkingDirectory = Environment.SystemDirectory,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-
-        using var process = new Process { StartInfo = start };
+        using var process = new Process { StartInfo = StartInfo(cli, "account list --all --output json") };
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(Timeout);
         try
@@ -76,6 +64,18 @@ public sealed class AzureCliSubscriptionSource : ICliSubscriptionSource
             return new SubscriptionList(true, [], $"The Azure CLI answer could not be read: {error.Message}");
         }
     }
+
+    // Nothing typed by a user may reach these arguments: they go through cmd.exe.
+    internal static ProcessStartInfo StartInfo(string cli, string arguments) => new()
+    {
+        FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+        Arguments = $"/d /s /c \"\"{cli}\" {arguments}\"",
+        WorkingDirectory = Environment.SystemDirectory,
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+    };
 
     /// <summary>
     /// Looks only at absolute folders in PATH, never the current directory, so a planted
@@ -144,7 +144,7 @@ public sealed class AzureCliSubscriptionSource : ICliSubscriptionSource
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .FirstOrDefault() ?? "no details";
 
-    private static void Kill(Process process)
+    internal static void Kill(Process process)
     {
         try
         {

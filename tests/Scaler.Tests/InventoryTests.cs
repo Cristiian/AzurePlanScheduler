@@ -22,7 +22,7 @@ public sealed class InventoryTests
     private static ResourcesViewModel Resources(App app) => new(app.Inventory, new FakeDetailPages(), app.Navigator);
 
     private static AccountsViewModel Accounts(App app, FakeClipboard? clipboard = null) =>
-        new(app.Inventory, clipboard ?? new FakeClipboard(), app.Navigator, app.Settings);
+        new(app.Inventory, clipboard ?? new FakeClipboard(), app.Navigator, app.Settings, app.AddAccount);
 
     [Fact]
     public async Task Every_subscription_is_read_and_kept_in_order()
@@ -246,17 +246,28 @@ public sealed class InventoryTests
     }
 
     [Fact]
-    public void Accounts_describes_the_sign_in_method_and_opens_its_setup()
+    public async Task Accounts_says_how_each_tenant_signs_in_and_opens_the_setup()
     {
-        var app = new App();
+        var app = new App
+        {
+            Read = s => Task.FromResult(SubscriptionInventory.Failed(s, "Sign-in needed.", signInNeeded: true)),
+        };
+        app.Settings.Update(s => s.Accounts = [new(TenantOne, "me@example.com", ClientId)]);
         var accounts = Accounts(app);
         var asked = 0;
         app.Navigator.SignInRequested += (_, _) => asked++;
 
-        Assert.True(accounts.UsesCli);
-        app.Settings.Update(s => s.SignIn.Method = SignInMethod.OwnRegistration);
-        Assert.True(accounts.UsesOwn);
-        Assert.Contains("registration", accounts.MethodText);
+        await accounts.RefreshCommand.ExecuteAsync(null);
+
+        var own = accounts.Rows[0];
+        var cli = accounts.Rows[1];
+        Assert.Equal(("App registration", false, true), (own.Method, own.NeedsCliSignIn, own.NeedsOwnSignIn));
+        Assert.Equal(("Azure CLI", true, false), (cli.Method, cli.NeedsCliSignIn, cli.NeedsOwnSignIn));
+
+        // A change made on the sign-in screen shows when this page comes back.
+        app.Settings.Update(s => s.Accounts = []);
+        await accounts.ShownAsync();
+        Assert.Equal("Azure CLI", accounts.Rows[0].Method);
 
         accounts.OpenSignInSetupCommand.Execute(null);
         Assert.Equal(1, asked);

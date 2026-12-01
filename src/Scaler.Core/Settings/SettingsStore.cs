@@ -44,6 +44,7 @@ public sealed class SettingsStore(string filePath) : ISettingsStore
             settings.Accounts ??= [];
             settings.Limits ??= [];
             settings.Usage ??= [];
+            Upgrade(settings);
             return new SettingsLoadResult(settings);
         }
         catch (JsonException error)
@@ -54,6 +55,25 @@ public sealed class SettingsStore(string filePath) : ISettingsStore
                 new AppSettings(),
                 $"The settings file was damaged ({error.Message}). It was kept as {kept}.");
         }
+    }
+
+    // One method and one client ID used to serve the whole app. Each saved tenant takes
+    // both, so every tenant is read as it was before.
+    private static void Upgrade(AppSettings settings)
+    {
+        var old = settings.SignIn;
+        if (old.Method is not { } method)
+        {
+            old.ClientId = null;
+            return;
+        }
+
+        settings.Accounts =
+        [
+            .. settings.Accounts.Select(a => a with { ClientId = a.ClientId ?? old.ClientId, Method = method }),
+        ];
+        old.Method = null;
+        old.ClientId = null;
     }
 
     /// <summary>Writes a temporary file first, so an interrupted save keeps the old one.</summary>

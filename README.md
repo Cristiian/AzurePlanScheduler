@@ -44,7 +44,8 @@ Resource names in the guides and mockup (such as `my-app`) are examples.
 ## Build the app
 
 Needs Windows and the .NET 10 SDK. To read Azure, install the Azure CLI and run
-`az login`. Signing in with your own app registration is optional.
+`az login`. A tenant can instead sign in with an app registration of its own;
+that is optional and chosen tenant by tenant.
 
 ```powershell
 dotnet test AzurePlanScheduler.slnx

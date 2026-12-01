@@ -293,9 +293,58 @@ internal sealed class FakeRegistration : IAppRegistrationService
     }
 }
 
-internal sealed class FakeCliLocator(bool installed = true) : ICliLocator
+internal sealed class FakeCliLocator : ICliLocator
 {
-    public bool IsInstalled() => installed;
+    public bool Installed { get; set; } = true;
+
+    public bool IsInstalled() => Installed;
+}
+
+internal sealed class FakeCliLogin : ICliLogin
+{
+    public int Calls { get; private set; }
+
+    /// <summary>What the sign-in does; by default it works and adds nothing.</summary>
+    public Func<CancellationToken, Task<CliLoginResult>> Answer { get; set; } =
+        _ => Task.FromResult(new CliLoginResult(true));
+
+    public Task<CliLoginResult> LoginAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    {
+        Calls++;
+        return Answer(cancellationToken);
+    }
+}
+
+/// <summary>Stands in for the Azure CLI: answers by the first words of the arguments.</summary>
+internal sealed class FakeCliRunner : ICliRunner
+{
+    public List<(string Arguments, IReadOnlyDictionary<string, string>? Environment)> Runs { get; } = [];
+
+    public Func<string, CliRun?> Answer { get; set; } = _ => new CliRun(0, "", []);
+
+    public Task<CliRun?> RunAsync(
+        string arguments,
+        IReadOnlyDictionary<string, string>? environment = null,
+        Action<string>? errorLine = null,
+        CancellationToken cancellationToken = default)
+    {
+        Runs.Add((arguments, environment));
+        var run = Answer(arguments);
+        foreach (var line in run?.Errors ?? [])
+        {
+            errorLine?.Invoke(line);
+        }
+
+        return Task.FromResult(run);
+    }
+}
+
+/// <summary>Reports at once, on the calling thread.</summary>
+internal sealed class Reports : IProgress<string>
+{
+    public List<string> Lines { get; } = [];
+
+    public void Report(string value) => Lines.Add(value);
 }
 
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
@@ -315,10 +364,18 @@ internal sealed class App
         Inventory = new InventoryStore(Source, new FakeReader(s => Read(s)), NullLogger<InventoryStore>.Instance);
         Automation = new AutomationStore(
             Inventory, new FakeAutomationReader(r => ReadAutomation(r)), NullLogger<AutomationStore>.Instance);
+        AddAccount = new AddAccountViewModel(
+            CliLogin, CliLocator, Inventory, NullLogger<AddAccountViewModel>.Instance);
         SignIn = new SignInViewModel(
-            Settings, Inventory, Credentials, Browser, Registration, Confirm, Navigator, new FakeCliLocator(),
-            Cli, NullLogger<SignInViewModel>.Instance);
+            Settings, Inventory, Credentials, Browser, Registration, Confirm, Navigator, CliLocator,
+            Cli, AddAccount, NullLogger<SignInViewModel>.Instance);
     }
+
+    public FakeCliLogin CliLogin { get; } = new();
+
+    public FakeCliLocator CliLocator { get; } = new();
+
+    public AddAccountViewModel AddAccount { get; }
 
     public FakeStore Store { get; }
 

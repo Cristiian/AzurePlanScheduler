@@ -23,19 +23,18 @@ public sealed class CredentialFactory(ISettingsService settings, IBrowserSignIn 
 
     public TokenCredential For(SubscriptionInfo subscription)
     {
-        var signIn = settings.Current.SignIn;
-        var own = signIn.Method == SignInMethod.OwnRegistration;
+        var own = settings.Current.RegistrationFor(subscription.TenantId)?.ClientId;
 
         // The CLI picks the account by subscription; the browser sign-in is per tenant.
-        var key = own ? $"own|{signIn.ClientId}|{subscription.TenantId}" : $"cli|{subscription.Id}";
+        var key = own is null ? $"cli|{subscription.Id}" : $"own|{own}|{subscription.TenantId}";
 
         lock (_gate)
         {
             if (!_credentials.TryGetValue(key, out var credential))
             {
-                credential = new CachedTokenCredential(own
-                    ? browser.SilentCredential(signIn.ClientId ?? "", subscription.TenantId)
-                    : Cli(subscription));
+                credential = new CachedTokenCredential(own is null
+                    ? Cli(subscription)
+                    : browser.SilentCredential(own, subscription.TenantId));
                 _credentials[key] = credential;
             }
 

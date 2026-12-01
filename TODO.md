@@ -55,14 +55,19 @@ A phase is finished when its **Done when** line is true.
 - [x] Optional registration: create it (preview, confirm), portal steps, or paste
       an existing client ID (creation run once against Azure and read back)
 - [x] [Azure] Register the app in one test account
-- [x] Browser sign-in with the client ID; test each tenant; fall back to the CLI
-      (signed in with the test account; subscription, apps and databases then read
-      with that sign-in from a new process)
-- [x] Add and remove tenants of the own registration; saved ones are kept and
-      checked without a browser (tried with one tenant; a second one only with
-      stand-ins)
-- [ ] Sign out of the own registration (removing a tenant deletes its record, but
-      the cached tokens stay)
+- [x] Browser sign-in with the client ID (two tenants; subscriptions, apps and
+      databases then read with those sign-ins from a new process)
+- [x] Sign-in chosen per tenant: Azure CLI or a registration of its own; add and
+      remove tenants; saved sign-ins checked without a browser (one tenant on the
+      CLI and one on a registration read together)
+- [ ] **(you)** Add an account with the app's button (`az login` without a
+      console). Sign-in ran from the app; the account had no subscription and the
+      CLI's message was shown. An account with one is still to be tried
+- [ ] **(you)** [Azure] Give the second tenant its own registration and sign in
+- [ ] Try a single-tenant registration with a personal account; use that setting
+      if it works
+- [ ] Sign out of a registration (removing it deletes its record, but the cached
+      tokens stay)
 - [ ] Confirm the account type setting with a personal Microsoft account, and what
       consent other organizations require (a personal account signed in to its own
       tenant; no other organization tried)

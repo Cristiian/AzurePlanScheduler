@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Scaler.Core.Settings;
 
 namespace Scaler.Tests;
@@ -26,7 +27,8 @@ public sealed class SettingsTests : IDisposable
     {
         var store = new SettingsStore(Path.Combine(_folder.Path, "new-folder", "settings.json"));
         var settings = new AppSettings { Theme = ThemePreference.Dark };
-        settings.Accounts.Add(new AccountSettings("tenant-a", "Account A"));
+        settings.Accounts.Add(new AccountSettings("tenant-a", "Account A", "client-a"));
+        settings.Accounts.Add(new AccountSettings("tenant-b", null, "client-b", SignInMethod.AzureCli));
         settings.Limits.Add(new AutomationLimits("automation-a", MaxSchedules: 3));
         settings.RecordUsage(new MonthlyUsage("sub-a", 2026, 11, 20.2));
 
@@ -77,6 +79,43 @@ public sealed class SettingsTests : IDisposable
         Assert.Empty(settings.Accounts);
         Assert.Empty(settings.Limits);
         Assert.Empty(settings.Usage);
+    }
+
+    [Theory]
+    [InlineData("OwnRegistration", true)]
+    [InlineData("AzureCli", false)]
+    public void The_one_method_of_older_files_moves_to_each_tenant(string method, bool usesRegistration)
+    {
+        File.WriteAllText(FilePath, $$"""
+            {"SignIn":{"Method":"{{method}}","ClientId":"client","SetupDone":true},
+             "Accounts":[{"TenantId":"tenant-a","DisplayName":"A"},{"TenantId":"tenant-b"}]}
+            """);
+        var store = new SettingsStore(FilePath);
+
+        var settings = store.Load().Settings;
+
+        Assert.Equal(["tenant-a", "tenant-b"], settings.Accounts.Select(a => a.TenantId));
+        Assert.All(settings.Accounts, a => Assert.Equal(("client", usesRegistration), (a.ClientId, a.UsesRegistration)));
+        Assert.True(settings.SignIn.SetupDone);
+
+        // Saved in the new form, and read back unchanged.
+        store.Save(settings);
+        var saved = File.ReadAllText(FilePath);
+        using var document = JsonDocument.Parse(saved);
+        Assert.Equal(["SetupDone"], document.RootElement.GetProperty("SignIn").EnumerateObject().Select(p => p.Name));
+        Assert.DoesNotContain("UsesRegistration", saved);
+        Assert.Equal(settings.Accounts, store.Load().Settings.Accounts);
+    }
+
+    [Fact]
+    public void Settings_without_a_sign_in_section_start_with_the_cli()
+    {
+        File.WriteAllText(FilePath, """{"Theme":"Dark","SignIn":null}""");
+
+        var settings = new SettingsStore(FilePath).Load().Settings;
+
+        Assert.Null(settings.RegistrationFor("tenant-a"));
+        Assert.False(settings.SignIn.SetupDone);
     }
 
     [Fact]

@@ -34,6 +34,9 @@ public static class Composition
         services.AddSingleton<IBrowserSignIn, BrowserSignIn>();
         services.AddSingleton<ICredentialFactory, CredentialFactory>();
         services.AddSingleton<ICliSubscriptionSource, AzureCliSubscriptionSource>();
+        services.AddSingleton<ICliRunner>(_ => new CliRunner());
+        services.AddSingleton<ICliLogin, AzureCliLogin>();
+        services.AddSingleton<AddAccountViewModel>();
         services.AddSingleton<ISubscriptionSource>(provider => new SignInSubscriptionSource(
             provider.GetRequiredService<ISettingsService>(),
             provider.GetRequiredService<ICliSubscriptionSource>(),

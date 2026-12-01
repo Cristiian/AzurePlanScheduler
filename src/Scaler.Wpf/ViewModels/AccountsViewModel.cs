@@ -19,8 +19,16 @@ public sealed record AccountRow(
     SubscriptionInfo Subscription,
     AccountState State,
     string AutomationAccounts,
-    IReadOnlyList<string> Problems)
+    IReadOnlyList<string> Problems,
+    bool UsesRegistration = false)
 {
+    public string Method => UsesRegistration ? "App registration" : "Azure CLI";
+
+    /// <summary>True when running the CLI command restores access.</summary>
+    public bool NeedsCliSignIn => NeedsSignIn && !UsesRegistration;
+
+    public bool NeedsOwnSignIn => NeedsSignIn && UsesRegistration;
+
     public string StateText => State switch
     {
         AccountState.Reading => "Reading…",
@@ -36,8 +44,6 @@ public sealed record AccountRow(
 /// <summary>The signed-in subscriptions, and how to add or restore one.</summary>
 public sealed partial class AccountsViewModel : PageViewModel
 {
-    public const string AddAccountCommand = "az login";
-
     private readonly InventoryStore _store;
     private readonly IClipboardService _clipboard;
     private readonly INavigator _navigator;
@@ -63,9 +69,11 @@ public sealed partial class AccountsViewModel : PageViewModel
         InventoryStore store,
         IClipboardService clipboard,
         INavigator navigator,
-        ISettingsService settings)
+        ISettingsService settings,
+        AddAccountViewModel addAccount)
         : base("Accounts")
     {
+        AddAccount = addAccount;
         _store = store;
         _clipboard = clipboard;
         _navigator = navigator;
@@ -73,19 +81,13 @@ public sealed partial class AccountsViewModel : PageViewModel
         _store.Changed += (_, _) => Rebuild();
     }
 
-    public string SignInHint => AddAccountCommand;
+    public AddAccountViewModel AddAccount { get; }
 
-    public bool UsesCli => _settings.Current.SignIn.Method == SignInMethod.AzureCli;
-
-    public bool UsesOwn => !UsesCli;
-
-    public string MethodText => UsesCli
-        ? "The app uses your Azure CLI sign-in. It never asks for or stores passwords."
-        : "The app signs in with your own app registration, in the browser.";
-
+    // The sign-in screen may have changed how a tenant is read.
     public override Task ShownAsync()
     {
-        NotifyMethod();
+        AddAccount.Refresh();
+        Rebuild();
         return Task.CompletedTask;
     }
 
@@ -108,17 +110,9 @@ public sealed partial class AccountsViewModel : PageViewModel
         IsLoading = _store.IsLoading;
         CliMissing = !_store.CliFound;
         Problem = _store.Problem ?? (_store.Notices.Count > 0 ? string.Join(' ', _store.Notices) : null);
-        NotifyMethod();
     }
 
-    private void NotifyMethod()
-    {
-        OnPropertyChanged(nameof(UsesCli));
-        OnPropertyChanged(nameof(UsesOwn));
-        OnPropertyChanged(nameof(MethodText));
-    }
-
-    private static AccountRow RowFor(SubscriptionInfo subscription, SubscriptionInventory? inventory)
+    private AccountRow RowFor(SubscriptionInfo subscription, SubscriptionInventory? inventory)
     {
         var state = inventory switch
         {
@@ -137,6 +131,8 @@ public sealed partial class AccountsViewModel : PageViewModel
             _ => string.Join(", ", inventory.AutomationAccounts.Select(a => a.Name).Order()),
         };
 
-        return new AccountRow(subscription, state, automation, inventory?.Problems ?? []);
+        return new AccountRow(
+            subscription, state, automation, inventory?.Problems ?? [],
+            _settings.Current.RegistrationFor(subscription.TenantId) is not null);
     }
 }

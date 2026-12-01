@@ -1,0 +1,22 @@
+<UserControl x:Class="Scaler.Wpf.Views.AddAccountCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource Card}" Margin="0,0,0,16"
+            Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+        <StackPanel>
+            <TextBlock Text="Add an account" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,10"
+                       Text="Signs the Azure CLI in to another account in your browser. Its tenants then appear by themselves, with no ID to type. The CLI's default subscription stays as it is." />
+            <WrapPanel>
+                <Button Content="Add an account" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0"
+                        Command="{Binding AddCommand}"
+                        IsEnabled="{Binding IsIdle, Mode=OneWay}" />
+                <Button Content="Cancel sign-in" Style="{StaticResource OutlineButton}"
+                        Command="{Binding CancelCommand}"
+                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+            </WrapPanel>
+            <TextBlock Text="{Binding Message}" Style="{StaticResource OptionalText}"
+                       AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </Border>
+</UserControl>

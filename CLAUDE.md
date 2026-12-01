@@ -58,7 +58,9 @@ Cuts Azure cost by scaling resources on a schedule. Repository:
   light and dark.
 - Azure Automation is the scheduler. The app configures and monitors it and need
   not be running.
-- Interactive sign-in per tenant. No client secrets in the app.
+- Interactive sign-in per tenant. Each tenant uses the Azure CLI or an app
+  registration of its own, so tenants do not depend on each other. No client
+  secrets in the app.
 - A schedule holds days and hours. Each resource has its own settings and uses a
   new or an existing schedule.
 - Databases: DTU only (Basic, Standard, Premium), never vCore. Database scaling
