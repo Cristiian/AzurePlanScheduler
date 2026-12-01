@@ -1,6 +1,5 @@
 using Azure;
 using Azure.Core;
-using Azure.Identity;
 using Azure.ResourceManager;
 using Azure.ResourceManager.AppService;
 using Azure.ResourceManager.Automation;
@@ -17,21 +16,16 @@ public interface IResourceReader
     Task<SubscriptionInventory> ReadAsync(SubscriptionInfo subscription, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Lists the resources of a subscription with the Azure CLI session. Only GET requests.</summary>
-public sealed class AzureResourceReader(ILogger<AzureResourceReader> log) : IResourceReader
+/// <summary>Lists the resources of a subscription. Only GET requests.</summary>
+public sealed class AzureResourceReader(
+    ICredentialFactory credentials,
+    ILogger<AzureResourceReader> log) : IResourceReader
 {
-    private static readonly TimeSpan CliTimeout = TimeSpan.FromSeconds(60);
-
     public async Task<SubscriptionInventory> ReadAsync(
         SubscriptionInfo subscription,
         CancellationToken cancellationToken = default)
     {
-        // Naming the subscription selects the right account when the CLI holds several.
-        var credential = new AzureCliCredential(new AzureCliCredentialOptions
-        {
-            Subscription = subscription.Id,
-            ProcessTimeout = CliTimeout,
-        });
+        var credential = credentials.For(subscription);
 
         try
         {
@@ -40,7 +34,7 @@ public sealed class AzureResourceReader(ILogger<AzureResourceReader> log) : IRes
                 new TokenRequestContext(["https://management.azure.com/.default"]),
                 cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is CredentialUnavailableException or AuthenticationFailedException)
+        catch (Exception error) when (CloudErrors.IsSignIn(error))
         {
             log.LogWarning(error, "No session for subscription {Subscription}", subscription.Id);
             return SubscriptionInventory.Failed(subscription, "Sign-in needed.", signInNeeded: true);
@@ -71,25 +65,18 @@ public sealed class AzureResourceReader(ILogger<AzureResourceReader> log) : IRes
             {
                 return await read().ConfigureAwait(false);
             }
-            catch (Exception error) when (error is RequestFailedException or AuthenticationFailedException or AggregateException)
+            catch (Exception error) when (CloudErrors.IsExpected(error))
             {
                 log.LogWarning(error, "Could not list {What} in {Subscription}", what, subscription.Id);
                 lock (problems)
                 {
-                    problems.Add($"{what} could not be listed: {Explain(error)}");
+                    problems.Add($"{what} could not be listed: {CloudErrors.Explain(error)}");
                 }
 
                 return [];
             }
         }
     }
-
-    internal static string Explain(Exception error) => error switch
-    {
-        RequestFailedException { Status: 403 } => "no permission.",
-        RequestFailedException { Status: > 0 } failed => $"Azure answered {failed.Status} {failed.ErrorCode}.",
-        _ => "the request failed. The log has the details.",
-    };
 
     private static async Task<List<AppServiceInfo>> ReadAppsAsync(
         SubscriptionResource scope,
@@ -115,7 +102,8 @@ public sealed class AzureResourceReader(ILogger<AzureResourceReader> log) : IRes
                 planId?.Name ?? "",
                 tier,
                 AppsOnPlan: 0,
-                site.Data.State ?? "");
+                site.Data.State ?? "",
+                planId?.ToString() ?? "");
             apps.Add((app, planId?.ToString() ?? ""));
         }
 

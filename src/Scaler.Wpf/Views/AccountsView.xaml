@@ -5,8 +5,10 @@
         <DockPanel Margin="0,0,0,16">
             <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Refresh"
                     Command="{Binding RefreshCommand}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="Sign-in method"
+                    Command="{Binding OpenSignInSetupCommand}" Margin="10,0" />
             <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"
-                       Text="The app uses your Azure CLI sign-in. It never asks for or stores passwords." />
+                       Text="{Binding MethodText, Mode=OneWay}" />
         </DockPanel>
         <ProgressBar Style="{StaticResource LoadingBar}" />
 
@@ -25,7 +27,8 @@
         </Border>
 
         <!-- Add an account -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16"
+                Visibility="{Binding UsesCli, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="Copy command"
                         Command="{Binding CopyCommand}" CommandParameter="{Binding SignInHint, Mode=OneWay}" />
@@ -39,6 +42,20 @@
                     <TextBlock Text="{Binding CopyResult}" TextWrapping="Wrap" Margin="0,4,0,0"
                                Foreground="{DynamicResource Brush.Primary}"
                                AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Add a tenant to the app's own sign-in -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16"
+                Visibility="{Binding UsesOwn, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="Add tenant"
+                        Command="{Binding OpenSignInSetupCommand}" />
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Add another tenant" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Under Test the sign-in, test its row and choose Use this registration. Tenants the Azure CLI knows are listed; add any other by its ID. The tenant must allow the app." />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -88,13 +105,19 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Style="{StaticResource OutlineButton}" Margin="0,10,0,0"
-                                    HorizontalAlignment="Left"
-                                    Content="{Binding Subscription.SignInCommand, Mode=OneWay, StringFormat='Copy: {0}'}"
-                                    ContentStringFormat="{}{0}"
-                                    Visibility="{Binding NeedsSignIn, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                                    Command="{Binding DataContext.CopyCommand, ElementName=Root}"
-                                    CommandParameter="{Binding Subscription.SignInCommand, Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{Binding NeedsSignIn, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                <Button Style="{StaticResource OutlineButton}" Margin="0,10,0,0"
+                                        Content="{Binding Subscription.SignInCommand, Mode=OneWay}"
+                                        ContentStringFormat="Copy: {0}"
+                                        Visibility="{Binding DataContext.UsesCli, ElementName=Root, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{Binding DataContext.CopyCommand, ElementName=Root}"
+                                        CommandParameter="{Binding Subscription.SignInCommand, Mode=OneWay}" />
+                                <Button Style="{StaticResource OutlineButton}" Margin="0,10,0,0"
+                                        Content="Open sign-in method"
+                                        Visibility="{Binding DataContext.UsesOwn, ElementName=Root, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{Binding DataContext.OpenSignInSetupCommand, ElementName=Root}" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </DataTemplate>

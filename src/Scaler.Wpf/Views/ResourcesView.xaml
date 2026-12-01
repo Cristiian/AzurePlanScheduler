@@ -37,6 +37,15 @@
                 <DataGrid x:Name="AppsGrid" ItemsSource="{Binding Apps}"
                           views:WheelPassThrough.Enabled="True" AutomationProperties.Name="App Services">
                     <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Open" Style="{StaticResource RowButton}"
+                                            Command="{Binding DataContext.OpenAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Name" Binding="{Binding App.Name}" />
                         <DataGridTextColumn Header="Resource group" Binding="{Binding App.ResourceGroup}" />
                         <DataGridTextColumn Header="Plan" Binding="{Binding App.PlanName}" />
@@ -61,6 +70,15 @@
                 <DataGrid x:Name="DatabasesGrid" ItemsSource="{Binding Databases}"
                           views:WheelPassThrough.Enabled="True" AutomationProperties.Name="SQL databases">
                     <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Open" Style="{StaticResource RowButton}"
+                                            Command="{Binding DataContext.OpenDatabaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Name" Binding="{Binding Database.Name}" />
                         <DataGridTextColumn Header="Server" Binding="{Binding Database.Server}" />
                         <DataGridTextColumn Header="Service level" Binding="{Binding Database.ServiceLevelName, Mode=OneWay}" />
@@ -87,6 +105,15 @@
                           views:WheelPassThrough.Enabled="True"
                           AutomationProperties.Name="PostgreSQL and MySQL servers">
                     <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Open" Style="{StaticResource RowButton}"
+                                            Command="{Binding DataContext.OpenServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Name" Binding="{Binding Server.Name}" />
                         <DataGridTextColumn Header="Engine" Binding="{Binding Engine, Mode=OneWay}" />
                         <DataGridTextColumn Header="Resource group" Binding="{Binding Server.ResourceGroup}" />

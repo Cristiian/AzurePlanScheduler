@@ -57,6 +57,13 @@ CLI.
 The subscriptions come from `az account list`; each is read with its own
 credential, naming the subscription.
 
+With an own registration, one client ID serves several tenants, one account in
+each. The sign-in screen lists the saved tenants and those the Azure CLI knows;
+any other is added by its ID. A tenant is tested and saved, and stays saved until
+removed. The screen checks each saved sign-in without opening a browser.
+Removing a tenant deletes its record; its entry in the token cache stays. The
+method applies to the whole app: tenants cannot use different methods.
+
 ### Advantages of an own registration
 
 - No Azure CLI needed on the PC.
@@ -81,17 +88,21 @@ narrow what the app can do: `user_impersonation` acts with the user's Azure role
 | Permission | Azure Resource Manager (`797f4846-ba00-4fd7-ba43-dac1f8f63013`), delegated `user_impersonation` (`41094075-9dad-400e-a0bd-54e686782033`) |
 | Secret | None |
 
-The two IDs are Microsoft's, the same in every tenant. The app can create the
-registration through the CLI session after showing it and asking for
-confirmation, or the user follows the portal steps and pastes the client ID. The
-client ID is stored in local settings, not in the repository.
+The two IDs are Microsoft's, the same in every tenant. The registration also needs
+`api.requestedAccessTokenVersion` 2, required for personal accounts. The app can
+create it through the CLI session, after showing it and asking for confirmation: it
+looks for one with the same name, then sends the request to Microsoft Graph. Or
+the user follows the portal steps and pastes the client ID. The client ID is stored
+in local settings, not in the repository.
 
-```powershell
-az ad app create --display-name "Azure Plan Scheduler" --sign-in-audience AzureADandPersonalMicrosoftAccount --public-client-redirect-uris http://localhost --is-fallback-public-client true --required-resource-accesses "@permissions.json"
-```
+Browser sign-in keeps tokens in the encrypted cache of Azure Identity. The app
+stores only the record naming the account, one file per tenant. The browser
+sign-in saves tokens without Continuous Access Evaluation, so the app always asks
+for that kind, including for the Azure libraries. Creating the registration,
+signing in with it and reading resources have been tried in one tenant.
 
-The command combines documented parameters and has not been run.
-
+- <https://learn.microsoft.com/en-us/graph/api/application-post-applications>
+- <https://learn.microsoft.com/en-us/graph/api/resources/apiapplication>
 - <https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration>
 - <https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview>
 - <https://learn.microsoft.com/en-us/cli/azure/ad/app>
@@ -301,8 +312,10 @@ can send its own email.
 | `Scaler.Wpf` | Views and view models (CommunityToolkit.Mvvm) |
 | `Scaler.Tests` | Deployment plan and schedule logic |
 
-Packages: `Azure.Identity`, `Azure.ResourceManager` plus its `.AppService`,
-`.Automation`, `.Authorization` and `.Monitor` libraries. The runbook starts from
+Packages: `Azure.Identity` and `Azure.ResourceManager` with its `.AppService`,
+`.Sql`, `.PostgreSql`, `.MySql` and `.Automation` libraries list the resources.
+Details, Automation accounts, alerts and role assignments are read with a small
+REST client that can only read. The runbook starts from
 the one in `../automation-template/runbook/`. Confirm that each library covers the
 call needed; where one does not, send the same REST request `deploy-rest.ps1` uses.
 

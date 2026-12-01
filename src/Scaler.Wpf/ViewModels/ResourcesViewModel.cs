@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Scaler.Core.Cloud;
+using Scaler.Wpf.Services;
 
 namespace Scaler.Wpf.ViewModels;
 
@@ -26,6 +27,8 @@ public sealed partial class ResourcesViewModel : PageViewModel
     private static readonly SubscriptionOption All = new(null, "All subscriptions");
 
     private readonly InventoryStore _store;
+    private readonly IDetailPages _details;
+    private readonly INavigator _navigator;
     private bool _rebuilding;
 
     [ObservableProperty]
@@ -57,15 +60,26 @@ public sealed partial class ResourcesViewModel : PageViewModel
     [ObservableProperty]
     private IReadOnlyList<string> _problems = [];
 
-    public ResourcesViewModel(InventoryStore store)
+    public ResourcesViewModel(InventoryStore store, IDetailPages details, INavigator navigator)
         : base("Resources")
     {
         _store = store;
+        _details = details;
+        _navigator = navigator;
         _store.Changed += (_, _) => Rebuild();
     }
 
     [RelayCommand]
     private Task RefreshAsync() => _store.RefreshAsync();
+
+    [RelayCommand]
+    private void OpenApp(AppRow row) => _navigator.Open(_details.ForApp(row.App));
+
+    [RelayCommand]
+    private void OpenDatabase(DatabaseRow row) => _navigator.Open(_details.ForDatabase(row.Database));
+
+    [RelayCommand]
+    private void OpenServer(ServerRow row) => _navigator.Open(_details.ForServer(row.Server));
 
     partial void OnSelectedOptionChanged(SubscriptionOption value)
     {
@@ -113,13 +127,14 @@ public sealed partial class ResourcesViewModel : PageViewModel
             problems.Add(_store.Problem);
         }
 
+        problems.AddRange(_store.Notices);
         problems.AddRange(shown.SelectMany(i => i.Problems.Select(p =>
             i.SignInNeeded
                 ? $"{LabelFor(i.Subscription)}: sign-in needed. See Accounts."
                 : $"{LabelFor(i.Subscription)}: {p}")));
         if (!_store.IsLoading && _store.LastRefresh is not null && _store.Subscriptions.Count == 0)
         {
-            problems.Add("The Azure CLI has no signed-in subscription. See Accounts.");
+            problems.Add("No signed-in subscription was found. See Accounts.");
         }
 
         Problems = problems;
@@ -133,7 +148,7 @@ public sealed partial class ResourcesViewModel : PageViewModel
         if (_store.IsLoading)
         {
             return _store.Subscriptions.Count == 0
-                ? "Asking the Azure CLI for your subscriptions…"
+                ? "Looking for your subscriptions…"
                 : $"Reading Azure: {_store.Inventories.Count} of {_store.Subscriptions.Count} subscriptions";
         }
 

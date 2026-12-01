@@ -7,6 +7,23 @@ public enum ThemePreference
     Dark,
 }
 
+public enum SignInMethod
+{
+    AzureCli,
+    OwnRegistration,
+}
+
+/// <summary>How the app signs in. A client ID is not a secret.</summary>
+public sealed class SignInSettings
+{
+    public SignInMethod Method { get; set; } = SignInMethod.AzureCli;
+
+    public string? ClientId { get; set; }
+
+    /// <summary>False until the first-start sign-in screen has been answered.</summary>
+    public bool SetupDone { get; set; }
+}
+
 /// <summary>A tenant the user signs in to. Holds no credentials.</summary>
 public sealed record AccountSettings(string TenantId, string? DisplayName = null);
 
@@ -27,6 +44,9 @@ public sealed class AppSettings
 {
     public ThemePreference Theme { get; set; } = ThemePreference.System;
 
+    public SignInSettings SignIn { get; set; } = new();
+
+    /// <summary>Tenants signed in to with the app's own registration.</summary>
     public List<AccountSettings> Accounts { get; set; } = [];
 
     public List<AutomationLimits> Limits { get; set; } = [];

@@ -30,9 +30,12 @@
                              AutomationProperties.Name="Theme" />
                 </StackPanel>
 
-                <ListBox ItemsSource="{Binding Pages}"
+                <ListBox x:Name="Menu"
+                         ItemsSource="{Binding Pages}"
                          SelectedItem="{Binding SelectedPage}"
                          Style="{StaticResource NavigationList}"
+                         PreviewMouseLeftButtonUp="OnMenuClick"
+                         PreviewKeyDown="OnMenuKey"
                          AutomationProperties.Name="Main menu" />
             </DockPanel>
         </Border>
@@ -40,16 +43,21 @@
         <!-- Page -->
         <DockPanel Grid.Column="1">
             <Border DockPanel.Dock="Top" Style="{StaticResource Header}">
-                <TextBlock Text="{Binding SelectedPage.Title}" FontSize="19" FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Content="Back" Margin="0,0,14,0"
+                            Style="{StaticResource OutlineButton}" Command="{Binding GoBackCommand}"
+                            Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding CurrentPage.Title}" FontSize="19" FontWeight="SemiBold"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
             </Border>
 
             <Border DockPanel.Dock="Top" Style="{StaticResource WarningBar}">
                 <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
             </Border>
 
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                <ContentControl Content="{Binding SelectedPage}" Margin="24" Focusable="False">
+            <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ContentControl Content="{Binding CurrentPage}" Margin="24" Focusable="False">
                     <ContentControl.Resources>
                         <DataTemplate DataType="{x:Type viewModels:ResourcesViewModel}">
                             <views:ResourcesView />
@@ -58,13 +66,19 @@
                             <views:AccountsView />
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type viewModels:SchedulesViewModel}">
-                            <views:EmptyView />
+                            <views:SectionsView />
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type viewModels:AlertsViewModel}">
-                            <views:EmptyView />
+                            <views:SectionsView />
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type viewModels:DetailViewModel}">
+                            <views:SectionsView />
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type viewModels:UsageViewModel}">
-                            <views:EmptyView />
+                            <views:UsageView />
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type viewModels:SignInViewModel}">
+                            <views:SignInView />
                         </DataTemplate>
                     </ContentControl.Resources>
                 </ContentControl>

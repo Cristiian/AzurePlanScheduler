@@ -1,0 +1,47 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Scaler.Wpf.ViewModels;
+
+public enum CheckState
+{
+    Ok,
+    Attention,
+    Info,
+}
+
+public sealed record Fact(string Label, string Value);
+
+public sealed record Check(string Title, string Result, CheckState State);
+
+/// <summary>One card of a screen: named values, results and a note.</summary>
+public sealed record DetailSection(
+    string Title,
+    IReadOnlyList<Fact> Facts,
+    IReadOnlyList<Check> Checks,
+    string? Note = null);
+
+/// <summary>A screen made of cards that are read from Azure.</summary>
+public abstract partial class SectionsPageViewModel(string title) : PageViewModel(title)
+{
+    [ObservableProperty]
+    private IReadOnlyList<DetailSection> _sections = [];
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private string _status = "Not read yet";
+
+    /// <summary>Shown while there is no card.</summary>
+    [ObservableProperty]
+    private string _emptyText = "Not read yet.";
+
+    [ObservableProperty]
+    private IReadOnlyList<string> _problems = [];
+
+    protected abstract Task ReloadAsync();
+
+    [RelayCommand]
+    private Task RefreshAsync() => ReloadAsync();
+}

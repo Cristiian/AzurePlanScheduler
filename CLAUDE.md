@@ -10,7 +10,7 @@ Cuts Azure cost by scaling resources on a schedule. Repository:
 | Azure Automation scaler (App Service B1/F1 and Always On) | In production on one account, with the app list written inside the runbook |
 | Second account (test app) | Deployment previewed with `deploy-rest.ps1`, never applied |
 | OpenWRT router scripts | Retired and moved out of the repository, to the sibling folder `AzurePlanScheduler-legacy`. Their fate is decided at the end |
-| WPF desktop app | Phase 1 done. Phase 2: lists resources through the Azure CLI session, read-only. Sign-in setup and app registration not built yet |
+| WPF desktop app | Every screen except the setup wizard exists and reads Azure. The only write it can make is creating its own app registration, after confirmation. Creation, browser sign-in and reading with it worked in the test account |
 
 ## Layout
 
@@ -94,6 +94,16 @@ The publish and start-up check used for releases are in `docs/RELEASE.md`.
 - A view needs its `.xaml.cs` calling `InitializeComponent`, or it is blank with
   no error. The smoke test checks this.
 - Azure's list of App Service plans reports zero apps: count the listed apps.
+- Run Azure Identity calls off the UI thread (`Task.Run`). A browser sign-in
+  started on it froze the window until the sign-in ended.
+- The Azure SDK clients ask for CAE tokens, cached apart from the ones a browser
+  sign-in saves. Silent credentials go through `SavedSignInCredential`, or every
+  list says "sign-in needed" right after signing in.
+- `ArmRest` only reads, and sends the token only to `management.azure.com`. Keep
+  writes in separate, confirmed services.
+- Job minutes are totalled per UTC month, so an evening run can fall in the next.
+- A registration that accepts personal accounts needs
+  `requestedAccessTokenVersion` 2.
 - Use one `AzureCliCredential` per subscription (`Subscription` option), so the
   right account answers when the CLI holds several.
 - Tests and render tools must not create the `App` class: processing its

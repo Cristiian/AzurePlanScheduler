@@ -370,6 +370,110 @@
         </Style.Triggers>
     </Style>
 
+    <!-- A small text button inside a table row. -->
+    <Style x:Key="RowButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Primary}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Surface" Background="Transparent" BorderBrush="Transparent"
+                            BorderThickness="1" CornerRadius="6" Padding="8,0">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Brush.Selected}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A line of a list of results, separated from the one above. -->
+    <Style x:Key="CheckRow" TargetType="Border">
+        <Setter Property="Padding" Value="0,7" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
+    <!-- The result of a check, colored by the State of its data. -->
+    <Style x:Key="CheckTag" TargetType="Border">
+        <Setter Property="Padding" Value="10,2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{DynamicResource Brush.InfoBackground}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Info}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding State}" Value="Ok">
+                <Setter Property="Background" Value="{DynamicResource Brush.SuccessBackground}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Success}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding State}" Value="Attention">
+                <Setter Property="Background" Value="{DynamicResource Brush.WarningBackground}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Warning}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The same tag for a card whose result is in StateKind. -->
+    <Style x:Key="CardStateTag" TargetType="Border">
+        <Setter Property="Padding" Value="10,2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Margin" Value="12,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Background" Value="{DynamicResource Brush.WarningBackground}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Warning}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding StateKind}" Value="Ok">
+                <Setter Property="Background" Value="{DynamicResource Brush.SuccessBackground}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Success}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="OptionalNote" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+        <Setter Property="Margin" Value="0,10,0,0" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Style.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="TextBox">
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Card}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style x:Key="UsageBar" TargetType="ProgressBar">
+        <Setter Property="Height" Value="10" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border x:Name="PART_Track" CornerRadius="5" Background="{DynamicResource Brush.Hover}" />
+                        <Border x:Name="PART_Indicator" CornerRadius="5" HorizontalAlignment="Left"
+                                Background="{DynamicResource Brush.Primary}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- A list item drawn as a rounded button, with a visible keyboard focus. -->
     <Style x:Key="PillItem" TargetType="ListBoxItem">
         <Setter Property="Padding" Value="12,8" />

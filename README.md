@@ -10,7 +10,7 @@ on weekends.
 |---|---|
 | Azure Automation scaler for App Service (tier and Always On) | Working |
 | Deployment templates | CLI script previewed; not yet applied. PowerShell module and Bicep versions not run |
-| Windows desktop app (WPF, .NET 10) | Lists your App Services, databases and servers through your Azure CLI sign-in. Read-only: scheduling is not built yet |
+| Windows desktop app (WPF, .NET 10) | Shows resources, their details, schedules, alerts and job usage. It reads only; creating schedules and changing resources are not built yet |
 | Release pipeline | Designed; not yet added |
 
 ## Planned app
@@ -43,8 +43,8 @@ Resource names in the guides and mockup (such as `my-app`) are examples.
 
 ## Build the app
 
-Needs Windows and the .NET 10 SDK. To list resources, install the Azure CLI and
-run `az login`.
+Needs Windows and the .NET 10 SDK. To read Azure, install the Azure CLI and run
+`az login`. Signing in with your own app registration is optional.
 
 ```powershell
 dotnet test AzurePlanScheduler.slnx

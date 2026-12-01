@@ -1,133 +1,149 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Scaler.Core.Cloud;
-using Scaler.Wpf.Services;
+using Scaler.Core.Settings;
 using Scaler.Wpf.ViewModels;
+using static Scaler.Tests.Sample;
 
 namespace Scaler.Tests;
 
 public sealed class InventoryTests
 {
-    private static readonly SubscriptionInfo First = new("sub-1", "First", "tenant-1", "a@example.com", "Enabled");
-    private static readonly SubscriptionInfo Second = new("sub-2", "Second", "tenant-2", "b@example.com", "Enabled");
-
-    private sealed class FakeSource : ISubscriptionSource
+    private sealed class FakeDetailPages : IDetailPages
     {
-        public CliAccounts Answer { get; set; } = new(true, [First, Second]);
+        public DetailViewModel ForApp(AppServiceInfo app) => Page(app.Name);
 
-        public int Calls { get; private set; }
+        public DetailViewModel ForDatabase(SqlDatabaseInfo database) => Page(database.Name);
 
-        public Task<CliAccounts> GetAsync(CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Task.FromResult(Answer);
-        }
+        public DetailViewModel ForServer(DatabaseServerInfo server) => Page(server.Name);
+
+        private static DetailViewModel Page(string name) =>
+            new(name, () => Task.FromResult(new SectionResult([], [])));
     }
 
-    private sealed class FakeReader(Func<SubscriptionInfo, Task<SubscriptionInventory>> read) : IResourceReader
-    {
-        public Task<SubscriptionInventory> ReadAsync(
-            SubscriptionInfo subscription,
-            CancellationToken cancellationToken = default) => read(subscription);
-    }
+    private static ResourcesViewModel Resources(App app) => new(app.Inventory, new FakeDetailPages(), app.Navigator);
 
-    private sealed class FakeClipboard : IClipboardService
-    {
-        public string? Text { get; private set; }
-
-        public bool TrySetText(string text)
-        {
-            Text = text;
-            return true;
-        }
-    }
-
-    private static SubscriptionInventory WithOneOfEach(SubscriptionInfo s) => new(
-        s,
-        [new AppServiceInfo(s.Id, "rg", $"app-{s.Id}", "plan", "B1 Basic", 1, "Running")],
-        [new SqlDatabaseInfo(s.Id, "rg", "server", $"db-{s.Id}", DatabaseModel.Dtu, "Basic", "Basic", 5, 2147483648, "Online")],
-        [new DatabaseServerInfo(s.Id, "rg", $"pg-{s.Id}", ServerEngine.PostgreSql, "Standard_B1ms", "Ready")],
-        [new AutomationAccountInfo(s.Id, "rg", $"automation-{s.Id}")],
-        []);
-
-    private static InventoryStore Store(ISubscriptionSource source, Func<SubscriptionInfo, Task<SubscriptionInventory>>? read = null) =>
-        new(source, new FakeReader(read ?? (s => Task.FromResult(WithOneOfEach(s)))), NullLogger<InventoryStore>.Instance);
+    private static AccountsViewModel Accounts(App app, FakeClipboard? clipboard = null) =>
+        new(app.Inventory, clipboard ?? new FakeClipboard(), app.Navigator, app.Settings);
 
     [Fact]
     public async Task Every_subscription_is_read_and_kept_in_order()
     {
         var firstMayFinish = new TaskCompletionSource();
-        var store = Store(new FakeSource(), async s =>
+        var app = new App
         {
-            if (s == First)
+            Read = async s =>
             {
-                await firstMayFinish.Task;
-            }
-            else
-            {
-                firstMayFinish.SetResult();
-            }
+                if (s == First)
+                {
+                    await firstMayFinish.Task;
+                }
+                else
+                {
+                    firstMayFinish.SetResult();
+                }
 
-            return WithOneOfEach(s);
-        });
+                return WithOneOfEach(s);
+            },
+        };
 
-        await store.RefreshAsync();
+        await app.Inventory.RefreshAsync();
 
-        Assert.Equal([First, Second], store.Inventories.Select(i => i.Subscription));
-        Assert.False(store.IsLoading);
-        Assert.NotNull(store.LastRefresh);
+        Assert.Equal([First, Second], app.Inventory.Inventories.Select(i => i.Subscription));
+        Assert.False(app.Inventory.IsLoading);
+        Assert.NotNull(app.Inventory.LastRefresh);
     }
 
     [Fact]
     public async Task One_failing_subscription_does_not_hide_the_others()
     {
-        var store = Store(new FakeSource(), s => s == First
-            ? throw new InvalidOperationException("broken")
-            : Task.FromResult(WithOneOfEach(s)));
+        var app = new App
+        {
+            Read = s => s == First
+                ? throw new InvalidOperationException("broken")
+                : Task.FromResult(WithOneOfEach(s)),
+        };
 
-        await store.RefreshAsync();
+        await app.Inventory.RefreshAsync();
 
-        Assert.Single(store.Inventories[0].Problems);
-        Assert.Single(store.Inventories[1].Apps);
+        Assert.Single(app.Inventory.Inventories[0].Problems);
+        Assert.Single(app.Inventory.Inventories[1].Apps);
     }
 
     [Fact]
     public async Task A_second_refresh_waits_for_none_and_does_nothing()
     {
         var release = new TaskCompletionSource();
-        var source = new FakeSource();
-        var store = Store(source, async s =>
+        var app = new App
         {
-            await release.Task;
-            return WithOneOfEach(s);
-        });
+            Read = async s =>
+            {
+                await release.Task;
+                return WithOneOfEach(s);
+            },
+        };
 
-        var running = store.RefreshAsync();
-        await store.RefreshAsync();
+        var running = app.Inventory.RefreshAsync();
+        await app.Inventory.RefreshAsync();
         release.SetResult();
         await running;
 
-        Assert.Equal(1, source.Calls);
+        Assert.Equal(1, app.Source.Calls);
+    }
+
+    [Fact]
+    public async Task A_restart_during_a_read_reads_again_afterwards()
+    {
+        var release = new TaskCompletionSource();
+        var app = new App
+        {
+            Read = async s =>
+            {
+                await release.Task;
+                return WithOneOfEach(s);
+            },
+        };
+
+        var running = app.Inventory.RefreshAsync();
+        app.Source.Answer = new SubscriptionList(true, [Second]);
+        await app.Inventory.RestartAsync();
+        release.SetResult();
+        await running;
+
+        Assert.Equal(2, app.Source.Calls);
+        Assert.Equal([Second], app.Inventory.Subscriptions);
+        Assert.False(app.Inventory.IsLoading);
+    }
+
+    [Fact]
+    public async Task A_restart_forgets_what_the_earlier_sign_in_showed()
+    {
+        var app = new App();
+        await app.Inventory.RefreshAsync();
+        app.Source.Answer = new SubscriptionList(true, [], "Sign-in needed.");
+
+        await app.Inventory.RestartAsync();
+
+        Assert.Empty(app.Inventory.Subscriptions);
+        Assert.Empty(app.Inventory.Inventories);
+        Assert.NotNull(app.Inventory.Problem);
     }
 
     [Fact]
     public async Task A_failed_listing_keeps_what_was_shown()
     {
-        var source = new FakeSource();
-        var store = Store(source);
-        await store.RefreshAsync();
+        var app = new App();
+        await app.Inventory.RefreshAsync();
 
-        source.Answer = new CliAccounts(true, [], "The Azure CLI did not answer in time.");
-        await store.RefreshAsync();
+        app.Source.Answer = new SubscriptionList(true, [], "The Azure CLI did not answer in time.");
+        await app.Inventory.RefreshAsync();
 
-        Assert.Equal(2, store.Inventories.Count);
-        Assert.NotNull(store.Problem);
+        Assert.Equal(2, app.Inventory.Inventories.Count);
+        Assert.NotNull(app.Inventory.Problem);
     }
 
     [Fact]
     public async Task Resources_can_be_filtered_by_subscription()
     {
-        var store = Store(new FakeSource());
-        var model = new ResourcesViewModel(store);
+        var model = Resources(new App());
         await model.RefreshCommand.ExecuteAsync(null);
 
         Assert.Equal(3, model.Options.Count);
@@ -147,12 +163,12 @@ public sealed class InventoryTests
     [Fact]
     public async Task A_filter_on_a_removed_subscription_returns_to_all()
     {
-        var source = new FakeSource();
-        var model = new ResourcesViewModel(Store(source));
+        var app = new App();
+        var model = Resources(app);
         await model.RefreshCommand.ExecuteAsync(null);
         model.SelectedOption = model.Options.Single(o => o.Id == Second.Id);
 
-        source.Answer = new CliAccounts(true, [First]);
+        app.Source.Answer = new SubscriptionList(true, [First]);
         await model.RefreshCommand.ExecuteAsync(null);
 
         Assert.Null(model.SelectedOption.Id);
@@ -160,14 +176,47 @@ public sealed class InventoryTests
     }
 
     [Fact]
+    public async Task Opening_a_row_asks_for_its_screen()
+    {
+        var app = new App();
+        var model = Resources(app);
+        var opened = new List<string>();
+        app.Navigator.PageRequested += (_, page) => opened.Add(page.Title);
+        await model.RefreshCommand.ExecuteAsync(null);
+
+        model.OpenAppCommand.Execute(model.Apps[0]);
+        model.OpenDatabaseCommand.Execute(model.Databases[0]);
+        model.OpenServerCommand.Execute(model.Servers[0]);
+
+        Assert.Equal(["app-sub-1", "db-sub-1", "pg-sub-1"], opened);
+    }
+
+    [Fact]
+    public async Task Notices_about_the_list_are_shown()
+    {
+        var app = new App();
+        app.Source.Answer = new SubscriptionList(true, [First]) { Notices = ["Tenant x: sign-in needed."] };
+        var resources = Resources(app);
+        var accounts = Accounts(app);
+
+        await resources.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Contains("Tenant x: sign-in needed.", resources.Problems);
+        Assert.Equal("Tenant x: sign-in needed.", accounts.Problem);
+    }
+
+    [Fact]
     public async Task A_missing_session_is_shown_with_its_command()
     {
         var clipboard = new FakeClipboard();
-        var store = Store(new FakeSource(), s => Task.FromResult(s == First
-            ? SubscriptionInventory.Failed(s, "Sign-in needed.", signInNeeded: true)
-            : WithOneOfEach(s)));
-        var accounts = new AccountsViewModel(store, clipboard);
-        var resources = new ResourcesViewModel(store);
+        var app = new App
+        {
+            Read = s => Task.FromResult(s == First
+                ? SubscriptionInventory.Failed(s, "Sign-in needed.", signInNeeded: true)
+                : WithOneOfEach(s)),
+        };
+        var accounts = Accounts(app, clipboard);
+        var resources = Resources(app);
 
         await accounts.RefreshCommand.ExecuteAsync(null);
 
@@ -179,19 +228,37 @@ public sealed class InventoryTests
         Assert.Contains("sign-in needed", Assert.Single(resources.Problems));
 
         accounts.CopyCommand.Execute(row.Subscription.SignInCommand);
-        Assert.Equal("az login --tenant tenant-1", clipboard.Text);
+        Assert.Equal($"az login --tenant {TenantOne}", clipboard.Text);
     }
 
     [Fact]
     public async Task A_missing_cli_is_reported()
     {
-        var source = new FakeSource { Answer = new CliAccounts(false, [], "The Azure CLI was not found on this PC.") };
-        var accounts = new AccountsViewModel(Store(source), new FakeClipboard());
+        var app = new App();
+        app.Source.Answer = new SubscriptionList(false, [], "The Azure CLI was not found on this PC.");
+        var accounts = Accounts(app);
 
         await accounts.RefreshCommand.ExecuteAsync(null);
 
         Assert.True(accounts.CliMissing);
         Assert.Empty(accounts.Rows);
         Assert.NotNull(accounts.Problem);
+    }
+
+    [Fact]
+    public void Accounts_describes_the_sign_in_method_and_opens_its_setup()
+    {
+        var app = new App();
+        var accounts = Accounts(app);
+        var asked = 0;
+        app.Navigator.SignInRequested += (_, _) => asked++;
+
+        Assert.True(accounts.UsesCli);
+        app.Settings.Update(s => s.SignIn.Method = SignInMethod.OwnRegistration);
+        Assert.True(accounts.UsesOwn);
+        Assert.Contains("registration", accounts.MethodText);
+
+        accounts.OpenSignInSetupCommand.Execute(null);
+        Assert.Equal(1, asked);
     }
 }

@@ -1,9 +1,11 @@
+using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Scaler.Core;
 using Scaler.Core.Cloud;
 using Scaler.Core.Logging;
 using Scaler.Core.Settings;
+using Scaler.Core.SignIn;
 using Scaler.Wpf.ViewModels;
 using Scaler.Wpf.Views;
 
@@ -17,15 +19,38 @@ public static class Composition
         var services = new ServiceCollection();
 
         services.AddSingleton(paths);
+        services.AddSingleton(TimeProvider.System);
         services.AddLogging(logging => logging.AddProvider(new FileLoggerProvider(paths.LogFolder)));
         services.AddSingleton<ISettingsStore>(_ => new SettingsStore(paths.SettingsFile));
+        services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IClipboardService, ClipboardService>();
+        services.AddSingleton<IConfirmService, ConfirmService>();
+        services.AddSingleton<ICliLocator, CliLocator>();
+        services.AddSingleton<INavigator, Navigator>();
+
+        // Sign-in
+        services.AddSingleton(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(100) });
+        services.AddSingleton<IBrowserSignIn, BrowserSignIn>();
+        services.AddSingleton<ICredentialFactory, CredentialFactory>();
+        services.AddSingleton<ICliSubscriptionSource, AzureCliSubscriptionSource>();
+        services.AddSingleton<ISubscriptionSource>(provider => new SignInSubscriptionSource(
+            provider.GetRequiredService<ISettingsService>(),
+            provider.GetRequiredService<ICliSubscriptionSource>(),
+            provider.GetRequiredService<IArmRest>(),
+            provider.GetRequiredService<ILogger<SignInSubscriptionSource>>()));
+        services.AddSingleton<IAppRegistrationService>(provider => new AppRegistrationService(
+            provider.GetRequiredService<HttpClient>(),
+            CredentialFactory.Cli));
 
         // Nothing here contacts Azure until InventoryStore.RefreshAsync is called.
-        services.AddSingleton<ISubscriptionSource, AzureCliSubscriptionSource>();
+        services.AddSingleton<IArmRest, ArmRest>();
         services.AddSingleton<IResourceReader, AzureResourceReader>();
+        services.AddSingleton<IAutomationReader, AutomationReader>();
+        services.AddSingleton<IResourceDetailsReader, ResourceDetailsReader>();
         services.AddSingleton<InventoryStore>();
+        services.AddSingleton<AutomationStore>();
+        services.AddSingleton<IDetailPages, DetailPages>();
 
         // The order here is the order of the side menu.
         services.AddSingleton<PageViewModel, ResourcesViewModel>();
@@ -34,6 +59,7 @@ public static class Composition
         services.AddSingleton<PageViewModel, UsageViewModel>();
         services.AddSingleton<PageViewModel, AccountsViewModel>();
 
+        services.AddSingleton<SignInViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 

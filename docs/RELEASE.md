@@ -39,12 +39,13 @@ nothing.
 
 Measured on one PC. `EnableCompressionInSingleFile` works only for the
 self-contained build. Adding the Azure libraries (about 20 MB unpacked) is what
-grew the builds in phase 2.
+grew the builds in phase 2. Later screens read through the app's own REST client
+and added little.
 
-| Build | Phase 1 | Phase 2 |
+| Build | Phase 1 | Phase 3 |
 |---|---|---|
-| Self-contained, English, compressed | 61.7 MB | 67.4 MB |
-| Needs the runtime | 0.8 MB | 23.7 MB |
+| Self-contained, English, compressed | 61.7 MB | 67.5 MB |
+| Needs the runtime | 0.8 MB | 23.9 MB |
 
 ## What the code must provide
 

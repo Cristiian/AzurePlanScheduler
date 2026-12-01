@@ -46,17 +46,26 @@ A phase is finished when its **Done when** line is true.
 
 ## Phase 2: Sign-in and resource list (read-only)
 
-- [ ] Check that the Azure SDK libraries cover each call the design needs
-      (confirmed so far: the listing calls)
+- [ ] Check how to make each call: listing uses the Azure libraries; details,
+      Automation and alerts use a small read-only REST client. Calls that change
+      Azure are still to be checked
 - [x] Sign in through the Azure CLI (`AzureCliCredential`), one tenant at a time;
       show how to sign in when a session is missing
-- [ ] First-start **Set up sign-in** screen: compare both methods, choose or skip
-- [ ] Optional registration: create it (preview, confirm), portal steps, or paste
-      an existing client ID
-- [ ] **(you)** [Azure] Register the app, only if you choose that method
-- [ ] Browser sign-in with the client ID; test each tenant; fall back to the CLI
+- [x] First-start **Set up sign-in** screen: compare both methods, choose or skip
+- [x] Optional registration: create it (preview, confirm), portal steps, or paste
+      an existing client ID (creation run once against Azure and read back)
+- [x] [Azure] Register the app in one test account
+- [x] Browser sign-in with the client ID; test each tenant; fall back to the CLI
+      (signed in with the test account; subscription, apps and databases then read
+      with that sign-in from a new process)
+- [x] Add and remove tenants of the own registration; saved ones are kept and
+      checked without a browser (tried with one tenant; a second one only with
+      stand-ins)
+- [ ] Sign out of the own registration (removing a tenant deletes its record, but
+      the cached tokens stay)
 - [ ] Confirm the account type setting with a personal Microsoft account, and what
-      consent other organizations require
+      consent other organizations require (a personal account signed in to its own
+      tenant; no other organization tried)
 - [x] List tenants and subscriptions
 - [x] List App Service plans and apps
 - [x] List SQL databases; mark DTU, vCore and elastic pool ones
@@ -68,13 +77,14 @@ A phase is finished when its **Done when** line is true.
 
 ## Phase 3: Details and checks (read-only)
 
-- [ ] App detail: overview and current settings
-- [ ] Database detail: current service level, DTU, maximum size, backups
-- [ ] Server detail: engine and state
-- [ ] Read schedules, schedule links, runbooks and alerts
-- [ ] Checks that match `verify.ps1`, including unused credentials with roles
-- [ ] Run history
-- [ ] Usage: job minutes per hosting subscription, all result pages, monthly totals
+- [x] App detail: overview and current settings
+- [x] Database detail: current service level, DTU, maximum size, backups
+- [x] Server detail: engine and state (no real server to try it on)
+- [x] Read schedules, schedule links, runbooks and alerts
+- [x] Access checks, other service principals with roles, and Free F1 blockers
+- [ ] Show secret expiry dates, as `verify.ps1` does
+- [x] Run history
+- [x] Usage: job minutes per hosting subscription, all result pages, monthly totals
 
 **Done when:** the app's results match `verify.ps1` on the live account.
 

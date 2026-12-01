@@ -5,24 +5,31 @@ using System.Text.Json;
 namespace Scaler.Core.Cloud;
 
 /// <param name="Problem">Set when the list could not be obtained.</param>
-public sealed record CliAccounts(bool CliFound, IReadOnlyList<SubscriptionInfo> Subscriptions, string? Problem = null);
+public sealed record SubscriptionList(bool CliFound, IReadOnlyList<SubscriptionInfo> Subscriptions, string? Problem = null)
+{
+    /// <summary>What is missing from a list that was otherwise obtained.</summary>
+    public IReadOnlyList<string> Notices { get; init; } = [];
+}
 
 public interface ISubscriptionSource
 {
-    Task<CliAccounts> GetAsync(CancellationToken cancellationToken = default);
+    Task<SubscriptionList> GetAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>The list the Azure CLI holds, whichever sign-in method the app uses.</summary>
+public interface ICliSubscriptionSource : ISubscriptionSource;
+
 /// <summary>Asks the Azure CLI which subscriptions it is signed in to. Reads only.</summary>
-public sealed class AzureCliSubscriptionSource : ISubscriptionSource
+public sealed class AzureCliSubscriptionSource : ICliSubscriptionSource
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
-    public async Task<CliAccounts> GetAsync(CancellationToken cancellationToken = default)
+    public async Task<SubscriptionList> GetAsync(CancellationToken cancellationToken = default)
     {
         var cli = FindCli(Environment.GetEnvironmentVariable("PATH"), File.Exists);
         if (cli is null)
         {
-            return new CliAccounts(false, [], "The Azure CLI was not found on this PC.");
+            return new SubscriptionList(false, [], "The Azure CLI was not found on this PC.");
         }
 
         // The arguments are fixed text; nothing typed by a user reaches the command line.
@@ -51,13 +58,13 @@ public sealed class AzureCliSubscriptionSource : ISubscriptionSource
             var errorText = await errors.ConfigureAwait(false);
 
             return process.ExitCode == 0
-                ? new CliAccounts(true, Parse(Decode(output.ToArray())))
-                : new CliAccounts(true, [], $"The Azure CLI failed: {FirstLine(errorText)}");
+                ? new SubscriptionList(true, Parse(Decode(output.ToArray())))
+                : new SubscriptionList(true, [], $"The Azure CLI failed: {FirstLine(errorText)}");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             Kill(process);
-            return new CliAccounts(true, [], "The Azure CLI did not answer in time.");
+            return new SubscriptionList(true, [], "The Azure CLI did not answer in time.");
         }
         catch (OperationCanceledException)
         {
@@ -66,7 +73,7 @@ public sealed class AzureCliSubscriptionSource : ISubscriptionSource
         }
         catch (Exception error) when (error is JsonException or System.ComponentModel.Win32Exception or IOException)
         {
-            return new CliAccounts(true, [], $"The Azure CLI answer could not be read: {error.Message}");
+            return new SubscriptionList(true, [], $"The Azure CLI answer could not be read: {error.Message}");
         }
     }
 

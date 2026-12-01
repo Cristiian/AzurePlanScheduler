@@ -16,7 +16,8 @@ public sealed record AppServiceInfo(
     string PlanName,
     string Tier,
     int AppsOnPlan,
-    string State);
+    string State,
+    string PlanId = "");
 
 /// <summary>The purchasing model of a database. Only <see cref="Dtu"/> can be scheduled.</summary>
 public enum DatabaseModel

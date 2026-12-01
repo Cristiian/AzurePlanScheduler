@@ -40,6 +40,7 @@ public sealed class SettingsStore(string filePath) : ISettingsStore
                            ?? throw new JsonException("The settings file is empty.");
 
             // An explicit null in the file would otherwise replace the empty lists.
+            settings.SignIn ??= new SignInSettings();
             settings.Accounts ??= [];
             settings.Limits ??= [];
             settings.Usage ??= [];

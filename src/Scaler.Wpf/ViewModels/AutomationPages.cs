@@ -1,0 +1,160 @@
+using System.Globalization;
+using Scaler.Core.Cloud;
+
+namespace Scaler.Wpf.ViewModels;
+
+/// <summary>A screen built from the Automation accounts.</summary>
+public abstract class AutomationPageViewModel : SectionsPageViewModel
+{
+    private readonly InventoryStore _inventory;
+    private readonly AutomationStore _automation;
+
+    protected AutomationPageViewModel(string title, InventoryStore inventory, AutomationStore automation)
+        : base(title)
+    {
+        _inventory = inventory;
+        _automation = automation;
+        _inventory.Changed += (_, _) => Rebuild();
+        _automation.Changed += (_, _) => Rebuild();
+    }
+
+    protected abstract string NothingFound { get; }
+
+    protected abstract IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts);
+
+    protected override Task ReloadAsync() =>
+        _inventory.LastRefresh is null ? _inventory.RefreshAsync() : _automation.RefreshAsync();
+
+    protected static string AccountLabel(AutomationDetails account) =>
+        $"{account.Reference.Account.Name} ({account.Reference.Subscription.User})";
+
+    private void Rebuild()
+    {
+        var accounts = _automation.Accounts;
+        IsLoading = _inventory.IsLoading || _automation.IsLoading;
+        Sections = [.. Build(accounts)];
+        Problems = [.. accounts.SelectMany(a => a.Problems)];
+        EmptyText = IsLoading ? "Reading…"
+            : _automation.LastRefresh is null ? "Not read yet."
+            : accounts.Count == 0 ? "No Automation account was found in your subscriptions."
+            : NothingFound;
+        Status = IsLoading ? "Reading Azure…"
+            : _automation.LastRefresh is { } time
+                ? $"Read at {time.ToString("HH:mm", CultureInfo.InvariantCulture)}"
+                : "Not read yet";
+    }
+}
+
+public sealed class SchedulesViewModel(InventoryStore inventory, AutomationStore automation)
+    : AutomationPageViewModel("Schedules", inventory, automation)
+{
+    protected override string NothingFound => "The Automation accounts have no schedules.";
+
+    protected override IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts) =>
+        accounts.SelectMany(account => ScheduleGroup.From(account.Schedules)
+            .Select(group => Section(account, group)));
+
+    private static DetailSection Section(AutomationDetails account, ScheduleGroup group)
+    {
+        var first = group.Parts.First();
+        var facts = new List<Fact>
+        {
+            new("Automation account", AccountLabel(account)),
+            new("Time zone", Format.Text(first.TimeZone)),
+            new("Days", string.Join(" / ", group.Parts.Select(Days).Distinct())),
+        };
+
+        if (group.Single is { } single)
+        {
+            facts.Add(new("Runs at", Format.Clock(single.TimeOfDay)));
+            facts.Add(new("Next run", Format.Time(single.NextRun)));
+        }
+
+        if (group.Up is { } up)
+        {
+            facts.Add(new("Scale up at", Format.Clock(up.TimeOfDay)));
+            facts.Add(new("Next scale up", Format.Time(up.NextRun)));
+        }
+
+        if (group.Down is { } down)
+        {
+            facts.Add(new("Scale down at", Format.Clock(down.TimeOfDay)));
+            facts.Add(new("Next scale down", Format.Time(down.NextRun)));
+        }
+
+        return new DetailSection(
+            group.Name,
+            facts,
+            [.. group.Parts.Select(part => CheckOf(account, part))],
+            "Times are in the schedule's time zone. The apps a schedule changes are written in the "
+            + "runbook; they will be listed here once the account uses runbook version 2.");
+    }
+
+    private static string Days(ScheduleInfo schedule)
+    {
+        if (schedule.Days.Count > 0)
+        {
+            return string.Join(", ", schedule.Days.Select(d => d.Length > 3 ? d[..3] : d));
+        }
+
+        return schedule.Interval > 1 ? $"Every {schedule.Interval} × {schedule.Frequency}" : schedule.Frequency;
+    }
+
+    private static Check CheckOf(AutomationDetails account, ScheduleInfo schedule)
+    {
+        var links = account.Links
+            .Where(l => string.Equals(l.ScheduleName, schedule.Name, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var runs = links
+            .Select(l => l.Parameters.Count == 0
+                ? l.RunbookName
+                : $"{l.RunbookName}, {string.Join(", ", l.Parameters.Select(p => $"{p.Key} {p.Value}"))}")
+            .ToList();
+
+        // A runbook that is not published does not run what its editor shows.
+        var unpublished = account.Runbooks
+            .Where(r => r.State != "Published" && links.Any(l =>
+                string.Equals(l.RunbookName, r.Name, StringComparison.OrdinalIgnoreCase)))
+            .Select(r => $"{r.Name} is in state {r.State}")
+            .ToList();
+
+        var state = schedule.Enabled ? "Enabled" : "Disabled";
+        var result = runs.Count == 0 ? $"{state}, no runbook linked" : $"{state}, runs {string.Join("; ", runs)}";
+        if (unpublished.Count > 0)
+        {
+            result += $". {string.Join("; ", unpublished)}";
+        }
+
+        return new Check(
+            schedule.Name,
+            result,
+            schedule.Enabled && runs.Count > 0 && unpublished.Count == 0 ? CheckState.Ok : CheckState.Attention);
+    }
+}
+
+public sealed class AlertsViewModel(InventoryStore inventory, AutomationStore automation)
+    : AutomationPageViewModel("Alerts", inventory, automation)
+{
+    protected override string NothingFound => "No alert rule watches your Automation accounts.";
+
+    protected override IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts) =>
+        accounts.SelectMany(account => account.Alerts.Select(alert => new DetailSection(
+            alert.Name,
+            [
+                new("Automation account", AccountLabel(account)),
+                new("Job results", All(alert.Statuses, "All results")),
+                new("Runbooks", All(alert.Runbooks, "All runbooks")),
+                new("Email recipients", Format.Text(string.Join(", ", alert.Recipients))),
+            ],
+            [
+                new("Alert rule", alert.Enabled ? "Enabled" : "Disabled",
+                    alert.Enabled ? CheckState.Ok : CheckState.Attention),
+                .. alert.Recipients.Count == 0
+                    ? new[] { new Check("Email", "Nobody is notified by email", CheckState.Attention) }
+                    : [],
+            ])));
+
+    // No filter, or the wildcard, both mean everything.
+    private static string All(IReadOnlyList<string> values, string everything) =>
+        values.Count == 0 || values.Contains("*") ? everything : string.Join(", ", values);
+}

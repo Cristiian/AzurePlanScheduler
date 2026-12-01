@@ -12,6 +12,7 @@ public sealed class InventoryStore(
     ILogger<InventoryStore> log)
 {
     private readonly Dictionary<string, SubscriptionInventory> _inventories = new(StringComparer.OrdinalIgnoreCase);
+    private bool _restart;
 
     public event EventHandler? Changed;
 
@@ -23,11 +24,24 @@ public sealed class InventoryStore(
 
     public DateTimeOffset? LastRefresh { get; private set; }
 
+    /// <summary>What is missing from the list of subscriptions.</summary>
+    public IReadOnlyList<string> Notices { get; private set; } = [];
+
     public IReadOnlyList<SubscriptionInfo> Subscriptions { get; private set; } = [];
 
     /// <summary>The subscriptions read so far, in the order of <see cref="Subscriptions"/>.</summary>
     public IReadOnlyList<SubscriptionInventory> Inventories =>
         [.. Subscriptions.Select(s => _inventories.GetValueOrDefault(s.Id)).OfType<SubscriptionInventory>()];
+
+    /// <summary>
+    /// Forgets what was read and reads again, after the sign-in changes. While a read is
+    /// running, it repeats once that read ends.
+    /// </summary>
+    public Task RestartAsync(CancellationToken cancellationToken = default)
+    {
+        _restart = true;
+        return IsLoading ? Task.CompletedTask : RefreshAsync(cancellationToken);
+    }
 
     /// <summary>Reads everything again. A call made while one is running does nothing.</summary>
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
@@ -38,39 +52,60 @@ public sealed class InventoryStore(
         }
 
         IsLoading = true;
-        Problem = null;
-        OnChanged();
         try
         {
-            var accounts = await Task.Run(() => source.GetAsync(cancellationToken), cancellationToken);
-            CliFound = accounts.CliFound;
-            Problem = accounts.Problem;
-
-            // A failed listing keeps what was shown before.
-            if (accounts.Problem is null)
+            do
             {
-                Subscriptions = accounts.Subscriptions;
-                _inventories.Clear();
-                OnChanged();
-
-                var pending = Subscriptions.Select(s => ReadOneAsync(s, cancellationToken)).ToList();
-                while (pending.Count > 0)
+                if (_restart)
                 {
-                    var finished = await Task.WhenAny(pending);
-                    pending.Remove(finished);
-                    var inventory = await finished;
-                    _inventories[inventory.Subscription.Id] = inventory;
-                    OnChanged();
+                    _restart = false;
+                    Subscriptions = [];
+                    Notices = [];
+                    LastRefresh = null;
+                    _inventories.Clear();
                 }
 
-                LastRefresh = DateTimeOffset.Now;
+                await ReadAllAsync(cancellationToken);
             }
+            while (_restart);
         }
         finally
         {
             IsLoading = false;
             OnChanged();
         }
+    }
+
+    private async Task ReadAllAsync(CancellationToken cancellationToken)
+    {
+        Problem = null;
+        OnChanged();
+        var accounts = await Task.Run(() => source.GetAsync(cancellationToken), cancellationToken);
+        CliFound = accounts.CliFound;
+        Problem = accounts.Problem;
+
+        // A failed listing keeps what was shown before.
+        if (accounts.Problem is not null)
+        {
+            return;
+        }
+
+        Subscriptions = accounts.Subscriptions;
+        Notices = accounts.Notices;
+        _inventories.Clear();
+        OnChanged();
+
+        var pending = Subscriptions.Select(s => ReadOneAsync(s, cancellationToken)).ToList();
+        while (pending.Count > 0)
+        {
+            var finished = await Task.WhenAny(pending);
+            pending.Remove(finished);
+            var inventory = await finished;
+            _inventories[inventory.Subscription.Id] = inventory;
+            OnChanged();
+        }
+
+        LastRefresh = DateTimeOffset.Now;
     }
 
     private async Task<SubscriptionInventory> ReadOneAsync(SubscriptionInfo subscription, CancellationToken cancellationToken)
