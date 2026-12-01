@@ -54,6 +54,9 @@ First start shows **Set up sign-in**, reachable later from Accounts.
 The step can be skipped. If the registration test fails, the app keeps using the
 CLI.
 
+The subscriptions come from `az account list`; each is read with its own
+credential, naming the subscription.
+
 ### Advantages of an own registration
 
 - No Azure CLI needed on the PC.

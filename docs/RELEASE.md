@@ -7,7 +7,7 @@ design only** and is added in the release phase.
 ## Flow
 
 ```
-pull request / push to main ──► ci.yml: build, test
+push to main ──► ci.yml: build, test
 
 tag vX.Y.Z ──► release.yml
                  build (Windows): check tag ► test ► publish ► smoke test
@@ -37,14 +37,14 @@ nothing.
 
 ## Sizes
 
-Measured on one PC with the first-phase app (empty screens). `EnableCompressionInSingleFile`
-works only for the self-contained build.
+Measured on one PC. `EnableCompressionInSingleFile` works only for the
+self-contained build. Adding the Azure libraries (about 20 MB unpacked) is what
+grew the builds in phase 2.
 
-| Build | Size | Start-up check, repeat runs |
+| Build | Phase 1 | Phase 2 |
 |---|---|---|
-| Self-contained, all languages | 140.3 MB | 650 ms |
-| Self-contained, English, compressed | 61.7 MB | 798 ms |
-| Needs the runtime | 0.8 MB | 647 ms |
+| Self-contained, English, compressed | 61.7 MB | 67.4 MB |
+| Needs the runtime | 0.8 MB | 23.7 MB |
 
 ## What the code must provide
 
@@ -196,7 +196,6 @@ jobs:
 ## Repository settings (set once, on GitHub)
 
 - Environment `release` with a required reviewer.
-- Ruleset on `main`: pull request and passing `ci` check.
 - Ruleset on tags `v*`: only maintainers create them; no updates or deletions.
 - Secret scanning with push protection.
 - Before the first real release, pin each action to a full commit SHA and let

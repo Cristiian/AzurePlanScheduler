@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Scaler.Core;
 using Scaler.Core.Settings;
@@ -31,6 +33,7 @@ public static class SmokeTest
                 {
                     model.SelectedPage = page;
                     Lay(window);
+                    EnsureViewLoaded(window, page.Title);
                 }
             }
 
@@ -48,6 +51,29 @@ public static class SmokeTest
                 Directory.Delete(folder, recursive: true);
             }
         }
+    }
+
+    // A view without its XAML loaded stays blank without raising any error.
+    private static void EnsureViewLoaded(Window window, string page)
+    {
+        var view = FindView((DependencyObject)window.Content)
+                   ?? throw new InvalidOperationException($"The page '{page}' has no view.");
+        if (view.Content is null)
+        {
+            throw new InvalidOperationException($"The view of '{page}' is empty: {view.GetType().Name}.");
+        }
+    }
+
+    private static UserControl? FindView(DependencyObject element)
+    {
+        if (element is UserControl view)
+        {
+            return view;
+        }
+
+        return Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(element))
+            .Select(i => FindView(VisualTreeHelper.GetChild(element, i)))
+            .FirstOrDefault(found => found is not null);
     }
 
     // Forces templates and styles to be created.

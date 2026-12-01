@@ -10,7 +10,7 @@ Cuts Azure cost by scaling resources on a schedule. Repository:
 | Azure Automation scaler (App Service B1/F1 and Always On) | In production on one account, with the app list written inside the runbook |
 | Second account (test app) | Deployment previewed with `deploy-rest.ps1`, never applied |
 | OpenWRT router scripts | Retired and moved out of the repository, to the sibling folder `AzurePlanScheduler-legacy`. Their fate is decided at the end |
-| WPF desktop app | Phase 1 built: empty screens, themes, settings, logging. No Azure calls yet |
+| WPF desktop app | Phase 1 done. Phase 2: lists resources through the Azure CLI session, read-only. Sign-in setup and app registration not built yet |
 
 ## Layout
 
@@ -39,6 +39,7 @@ Cuts Azure cost by scaling resources on a schedule. Repository:
 - Use generic resource names (`my-app`, `second-app`) in committed files. The
   real names are listed in `CLAUDE.local.md`, which is not committed.
 - Commit or push only when the user asks.
+- No pull requests: merge finished branches straight into `main`.
 
 ### Live Azure
 - Reading is fine. Ask before anything that changes Azure, naming the resource.
@@ -90,6 +91,11 @@ The publish and start-up check used for releases are in `docs/RELEASE.md`.
 - The current runbook turns Always On off before asking for F1, so a rejected
   change leaves it off. `DESIGN.md` describes the fix.
 
+- A view needs its `.xaml.cs` calling `InitializeComponent`, or it is blank with
+  no error. The smoke test checks this.
+- Azure's list of App Service plans reports zero apps: count the listed apps.
+- Use one `AzureCliCredential` per subscription (`Subscription` option), so the
+  right account answers when the CLI holds several.
 - Tests and render tools must not create the `App` class: processing its
   dispatcher runs the real start-up. Use a plain `Application`, and pass a
   temporary `AppPaths` so user files are not touched.

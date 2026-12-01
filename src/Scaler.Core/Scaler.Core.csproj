@@ -7,6 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="Azure.ResourceManager" Version="1.14.0" />
+    <PackageReference Include="Azure.ResourceManager.AppService" Version="1.5.0" />
+    <PackageReference Include="Azure.ResourceManager.Automation" Version="1.1.2" />
+    <PackageReference Include="Azure.ResourceManager.MySql" Version="1.2.1" />
+    <PackageReference Include="Azure.ResourceManager.PostgreSql" Version="2.0.0" />
+    <PackageReference Include="Azure.ResourceManager.Sql" Version="1.4.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
   </ItemGroup>
 

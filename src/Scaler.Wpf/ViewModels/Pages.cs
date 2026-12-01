@@ -2,39 +2,33 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Scaler.Wpf.ViewModels;
 
-/// <summary>A screen reached from the side menu. Each one gets its own content in later phases.</summary>
-public abstract class PageViewModel(string title, string emptyTitle, string emptyDetail) : ObservableObject
+/// <summary>A screen reached from the side menu.</summary>
+public abstract class PageViewModel(string title) : ObservableObject
 {
     public string Title { get; } = title;
-
-    public string EmptyTitle { get; } = emptyTitle;
-
-    public string EmptyDetail { get; } = emptyDetail;
 
     public override string ToString() => Title;
 }
 
-public sealed class ResourcesViewModel() : PageViewModel(
-    "Resources",
-    "No resources yet",
-    "App Services and databases will be listed here once sign-in is available.");
+/// <summary>A screen whose content arrives in a later phase.</summary>
+public abstract class PlaceholderViewModel(string title, string emptyTitle, string emptyDetail) : PageViewModel(title)
+{
+    public string EmptyTitle { get; } = emptyTitle;
 
-public sealed class SchedulesViewModel() : PageViewModel(
+    public string EmptyDetail { get; } = emptyDetail;
+}
+
+public sealed class SchedulesViewModel() : PlaceholderViewModel(
     "Schedules",
     "No schedules yet",
     "Schedules and the resources that follow them will be listed here.");
 
-public sealed class AlertsViewModel() : PageViewModel(
+public sealed class AlertsViewModel() : PlaceholderViewModel(
     "Alerts",
     "No alerts yet",
     "Email per resource and backup alerts will be managed here.");
 
-public sealed class UsageViewModel() : PageViewModel(
+public sealed class UsageViewModel() : PlaceholderViewModel(
     "Usage and limits",
     "No usage yet",
     "Job minutes and limits will be shown here.");
-
-public sealed class AccountsViewModel() : PageViewModel(
-    "Accounts",
-    "No accounts yet",
-    "Signing in arrives in the next phase.");

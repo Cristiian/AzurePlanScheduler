@@ -40,14 +40,15 @@ A phase is finished when its **Done when** line is true.
 - [x] Error handling and logging that never records tokens
 - [x] `--smoke-test` argument
 - [x] Add `.github/workflows/ci.yml` (not run yet: nothing pushed)
-- [ ] **(you)** Repository settings: rules for `main`, secret push protection
+- [ ] **(you)** Repository settings: secret push protection (no pull request rule)
 
 **Done when:** the empty app starts and `ci` passes.
 
 ## Phase 2: Sign-in and resource list (read-only)
 
 - [ ] Check that the Azure SDK libraries cover each call the design needs
-- [ ] Sign in through the Azure CLI (`AzureCliCredential`), one tenant at a time;
+      (confirmed so far: the listing calls)
+- [x] Sign in through the Azure CLI (`AzureCliCredential`), one tenant at a time;
       show how to sign in when a session is missing
 - [ ] First-start **Set up sign-in** screen: compare both methods, choose or skip
 - [ ] Optional registration: create it (preview, confirm), portal steps, or paste
@@ -56,12 +57,12 @@ A phase is finished when its **Done when** line is true.
 - [ ] Browser sign-in with the client ID; test each tenant; fall back to the CLI
 - [ ] Confirm the account type setting with a personal Microsoft account, and what
       consent other organizations require
-- [ ] List tenants and subscriptions
-- [ ] List App Service plans and apps
-- [ ] List SQL databases; mark DTU, vCore and elastic pool ones
-- [ ] List PostgreSQL and MySQL flexible servers
-- [ ] Resources screen with subscription filter
-- [ ] Accounts screen: Automation account per subscription, disabled subscriptions
+- [x] List tenants and subscriptions
+- [x] List App Service plans and apps
+- [x] List SQL databases; mark DTU, vCore and elastic pool ones
+- [x] List PostgreSQL and MySQL flexible servers (no real server to try it on)
+- [x] Resources screen with subscription filter
+- [x] Accounts screen: Automation account per subscription, disabled subscriptions
 
 **Done when:** both accounts show their resources and nothing was changed.
 

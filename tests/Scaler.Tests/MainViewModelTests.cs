@@ -41,7 +41,7 @@ public sealed class MainViewModelTests
     }
 
     private static MainViewModel Create(FakeStore store, FakeThemes themes) => new(
-        [new ResourcesViewModel(), new SchedulesViewModel()],
+        [new SchedulesViewModel(), new AlertsViewModel()],
         store,
         themes,
         NullLogger<MainViewModel>.Instance);
@@ -54,7 +54,7 @@ public sealed class MainViewModelTests
 
         var model = Create(store, themes);
 
-        Assert.IsType<ResourcesViewModel>(model.SelectedPage);
+        Assert.IsType<SchedulesViewModel>(model.SelectedPage);
         Assert.Equal([ThemePreference.Dark], themes.Applied);
         Assert.Null(model.Warning);
         Assert.Empty(store.Saved);

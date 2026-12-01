@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Scaler.Core;
+using Scaler.Core.Cloud;
 using Scaler.Wpf.Services;
 using Scaler.Wpf.Views;
 
@@ -34,6 +35,7 @@ public partial class App : Application
             MainWindow = window;
             window.Show();
             _log.LogInformation("Started");
+            _ = ReadAzureAsync(_services.GetRequiredService<InventoryStore>());
         }
         catch (Exception error)
         {
@@ -44,6 +46,19 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    // The window is already usable while Azure is read.
+    private async Task ReadAzureAsync(InventoryStore store)
+    {
+        try
+        {
+            await store.RefreshAsync();
+        }
+        catch (Exception error)
+        {
+            _log?.LogError(error, "Reading Azure at startup failed");
         }
     }
 

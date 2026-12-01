@@ -1,0 +1,104 @@
+<UserControl x:Class="Scaler.Wpf.Views.AccountsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel x:Name="Root">
+        <DockPanel Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Refresh"
+                    Command="{Binding RefreshCommand}" />
+            <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="The app uses your Azure CLI sign-in. It never asks for or stores passwords." />
+        </DockPanel>
+        <ProgressBar Style="{StaticResource LoadingBar}" />
+
+        <Border Style="{StaticResource Notice}">
+            <Border.Visibility>
+                <Binding Path="CliMissing" Converter="{StaticResource BoolToVisibility}" />
+            </Border.Visibility>
+            <TextBlock TextWrapping="Wrap">
+                Install the Azure CLI, then refresh:
+                https://learn.microsoft.com/cli/azure/install-azure-cli-windows
+            </TextBlock>
+        </Border>
+
+        <Border Style="{StaticResource OptionalNotice}" Tag="{Binding Problem}">
+            <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Add an account -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="Copy command"
+                        Command="{Binding CopyCommand}" CommandParameter="{Binding SignInHint, Mode=OneWay}" />
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Sign in to another account" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0">
+                        <Run Text="Run" />
+                        <Run Text="{Binding SignInHint, Mode=OneWay}" FontFamily="Consolas" />
+                        <Run Text="in a terminal, then refresh." />
+                    </TextBlock>
+                    <TextBlock Text="{Binding CopyResult}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Foreground="{DynamicResource Brush.Primary}"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource StateTag}">
+                                    <TextBlock Text="{Binding StateText, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" />
+                                </Border>
+                                <TextBlock Text="{Binding Subscription.Name}" FontWeight="SemiBold" FontSize="15"
+                                           TextWrapping="Wrap" />
+                            </DockPanel>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Style="{StaticResource Muted}" Text="Signed in as" />
+                                <TextBlock Grid.Column="1" Text="{Binding Subscription.User}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="1" Style="{StaticResource Muted}" Text="Tenant" />
+                                <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource SelectableText}"
+                                         Text="{Binding Subscription.TenantId, Mode=OneWay}"
+                                         AutomationProperties.Name="Tenant ID" />
+                                <TextBlock Grid.Row="2" Style="{StaticResource Muted}" Text="Subscription ID" />
+                                <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource SelectableText}"
+                                         Text="{Binding Subscription.Id, Mode=OneWay}"
+                                         AutomationProperties.Name="Subscription ID" />
+                                <TextBlock Grid.Row="3" Style="{StaticResource Muted}" Text="Automation account" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding AutomationAccounts}"
+                                           TextWrapping="Wrap" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Problems}" Focusable="False" Margin="0,8,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Brush.Warning}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource OutlineButton}" Margin="0,10,0,0"
+                                    HorizontalAlignment="Left"
+                                    Content="{Binding Subscription.SignInCommand, Mode=OneWay, StringFormat='Copy: {0}'}"
+                                    ContentStringFormat="{}{0}"
+                                    Visibility="{Binding NeedsSignIn, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                    Command="{Binding DataContext.CopyCommand, ElementName=Root}"
+                                    CommandParameter="{Binding Subscription.SignInCommand, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>
