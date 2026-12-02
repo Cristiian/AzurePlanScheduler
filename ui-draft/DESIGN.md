@@ -23,7 +23,7 @@ its action buttons do not call Azure.
 | Resources | App Services, SQL databases, PostgreSQL and MySQL servers from every sign-in, filtered by subscription | No |
 | Database | Current and scheduled settings, saved settings with restore, email | On request or save |
 | Server | PostgreSQL or MySQL: optional scheduled stop and start, checks, email | On request or save |
-| Setup (from Resources) | Four steps: app and Automation account, schedule, review changes, apply and test | Only in step 4 |
+| Setup (from Resources) | Four steps: app and Automation account, schedule, review changes, apply and test. **Set up** for a plan no account lists, **Reconfigure** for one on a version 2 schedule (account and schedule fixed, the rest editable), disabled for one on a version 1 list | Only in step 4 |
 | Detail › Overview | State, checks, run history, restart, stop, manual up/down | Yes, on request |
 | Detail › Settings | Plan tier and instances; App Service settings | On save |
 | Schedules | Create, edit, enable, delete; move apps between schedules | Yes |
@@ -193,6 +193,10 @@ tenant. Another tenant needs its own.
 A schedule has a name, days, up and down times, time zone and an enabled switch.
 The other-tier option is not part of it: each resource has its own. It lives in one Automation account, so it is shared only
 among resources that account runs.
+
+Editing an existing schedule (tried on a disabled test schedule, 2026-12-02): a PUT of the same
+schedule with a new start time changes it and keeps its link to the runbook; it need not be
+deleted. Changing the days or the time zone, and doing it on an enabled schedule, are still to be tried.
 
 Mapping to Azure:
 

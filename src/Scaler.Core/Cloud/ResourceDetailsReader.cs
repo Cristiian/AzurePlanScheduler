@@ -20,7 +20,11 @@ public sealed record AppDetails(
     bool? VirtualNetwork,
     IReadOnlyList<RoleAssignmentInfo>? SiteRoles,
     IReadOnlyList<RoleAssignmentInfo>? PlanRoles,
-    IReadOnlyList<string> Problems);
+    IReadOnlyList<string> Problems)
+{
+    /// <summary>The plan's region as Azure names it in a request ("eastus"), or null when not read.</summary>
+    public string? PlanLocation { get; init; }
+}
 
 public sealed record DatabaseDetails(
     bool? ZoneRedundant,
@@ -91,7 +95,12 @@ public sealed class ResourceDetailsReader(IArmRest arm, ILogger<ResourceDetailsR
             s is { } present ? present.Text("properties", "virtualNetworkSubnetId").Length > 0 : null,
             (await siteRoles)?.Select(Assignment).ToList(),
             (await planRoles)?.Select(Assignment).ToList(),
-            [.. problems.Order()]);
+            [.. problems.Order()])
+        {
+            PlanLocation = p?.Text("location") is { Length: > 0 } place
+                ? place.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant()
+                : null,
+        };
     }
 
     public async Task<DatabaseDetails> ReadDatabaseAsync(

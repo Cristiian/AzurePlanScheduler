@@ -46,12 +46,36 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding SetupText}" Style="{StaticResource RowButton}"
+                                            ToolTip="{Binding SetupHint}"
+                                            IsEnabled="{Binding CanSetUp}"
+                                            Command="{Binding DataContext.SetUpAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Name" Binding="{Binding App.Name}" />
                         <DataGridTextColumn Header="Resource group" Binding="{Binding App.ResourceGroup}" />
                         <DataGridTextColumn Header="Plan" Binding="{Binding App.PlanName}" />
                         <DataGridTextColumn Header="Tier" Binding="{Binding App.Tier}" />
                         <DataGridTextColumn Header="Apps on plan" Binding="{Binding App.AppsOnPlan}" />
                         <DataGridTextColumn Header="State" Binding="{Binding App.State}" />
+                        <DataGridTextColumn Header="Automation" Binding="{Binding AutomationText, Mode=OneWay}" />
+                        <DataGridTemplateColumn Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding SwitchText}" Style="{StaticResource RowButton}"
+                                            ToolTip="{Binding SwitchHint}"
+                                            IsEnabled="{Binding CanSwitch}"
+                                            Visibility="{Binding ShowsSwitch, Converter={StaticResource BoolToVisibility}}"
+                                            Command="{Binding DataContext.SwitchScheduleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Account" Binding="{Binding Subscription}" />
                     </DataGrid.Columns>
                 </DataGrid>

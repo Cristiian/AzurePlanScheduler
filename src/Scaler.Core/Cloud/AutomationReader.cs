@@ -75,7 +75,27 @@ public sealed class AutomationReader(IArmRest arm, ILogger<AutomationReader> log
                 .ToList();
         });
 
-        await Task.WhenAll(identity, schedules, runbooks, links, jobs, alerts).ConfigureAwait(false);
+        // A missing variable is not a problem: the account just manages nothing yet.
+        var managed = Try<IReadOnlyList<Setup.ManagedPlan>>("the list of managed apps", [], async () =>
+        {
+            try
+            {
+                var variable = await Get($"{id}/variables/ScalerApps?{Api}").ConfigureAwait(false);
+                var value = variable.Text("properties", "value");
+                var text = value.Length == 0 ? null : JsonSerializer.Deserialize<string>(value);
+                return Setup.ScalerAppsFile.Managed(text);
+            }
+            catch (ArmRequestException error) when (error.Status == 404)
+            {
+                return [];
+            }
+            catch (JsonException)
+            {
+                return [];
+            }
+        });
+
+        await Task.WhenAll(identity, schedules, runbooks, links, jobs, alerts, managed).ConfigureAwait(false);
 
         return new AutomationDetails(
             account,
@@ -88,6 +108,7 @@ public sealed class AutomationReader(IArmRest arm, ILogger<AutomationReader> log
             [.. problems.Order()])
         {
             JobsRead = await jobs is not null,
+            Managed = await managed,
         };
 
         async Task<T> Try<T>(string what, T otherwise, Func<Task<T>> read)

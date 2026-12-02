@@ -431,3 +431,36 @@ public sealed class ArmWriterTests
         Assert.Equal("RoleAssignmentExists", error.Code);
     }
 }
+
+public sealed class SetupExistingAccountTests
+{
+    private const string Account = "/subscriptions/sub-1/resourceGroups/my-app-rg/providers/Microsoft.Automation/automationAccounts/my-automation";
+
+    [Fact]
+    public async Task An_existing_account_gets_its_runbook_in_the_region_it_is_in()
+    {
+        var request = new SetupRequest(
+            "sub-1", "my-app-rg", "my-app-plan",
+            ["my-app"], [new SiteEntry("my-app")],
+            // What the wizard sends for an account that exists: no region of its own.
+            new AutomationTarget("sub-1", "my-app-rg", "my-automation", ""),
+            new ScheduleRequest("weekday", true, [DayOfWeek.Monday], new TimeOnly(7, 0), new TimeOnly(21, 0), "America/Mexico_City"),
+            new TierEntry("B1", "Basic", 1),
+            new TierEntry("F1", "Free"));
+        var state = new SetupState(true, true, "identity-1", [], """{"Version":2,"Resources":[]}""", true, false, true, [], []);
+        var plan = SetupPlanner.Build(request, state);
+        var writer = new FakeWriter();
+        var reader = new FakeArm()
+            .Answer(Account, """{"location":"westus","identity":{"principalId":"identity-1"}}""")
+            .Answer($"{Account}/runbooks/Scale-Resources", """{"properties":{"state":"Published"}}""");
+
+        var outcome = await new SetupApplier(writer, reader, new FakeRunbook(), NullLogger<SetupApplier>.Instance, (_, _) => Task.CompletedTask)
+            .ApplyAsync(SetupConfirmation.Confirm(plan), Sample.First, Sample.First);
+
+        Assert.True(outcome.Succeeded, outcome.Message);
+        using var runbook = JsonDocument.Parse(writer.Writes.Single(w => w.Path == $"{Account}/runbooks/Scale-Resources?api-version=2024-10-23").Body!);
+        Assert.Equal("westus", runbook.RootElement.GetProperty("location").GetString());
+        using var environment = JsonDocument.Parse(writer.Writes.Single(w => w.Path.Contains("runtimeEnvironments")).Body!);
+        Assert.Equal("westus", environment.RootElement.GetProperty("location").GetString());
+    }
+}

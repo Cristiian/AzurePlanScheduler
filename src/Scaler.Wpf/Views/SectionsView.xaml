@@ -28,8 +28,13 @@
                 <DataTemplate>
                     <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                         <StackPanel>
-                            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="{Binding CommandText}" Style="{StaticResource RowButton}"
+                                        Command="{Binding Command}"
+                                        Visibility="{Binding HasCommand, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </DockPanel>
 
                             <ItemsControl ItemsSource="{Binding Facts}" Focusable="False">
                                 <ItemsControl.ItemsPanel>

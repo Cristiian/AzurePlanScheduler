@@ -4,7 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Scaler.Core;
+using Scaler.Core.Cloud;
 using Scaler.Core.Settings;
+using Scaler.Core.Setup;
 using Scaler.Wpf.ViewModels;
 using Scaler.Wpf.Views;
 
@@ -43,6 +45,10 @@ public static class SmokeTest
                 Verify(window);
                 navigator.Open(SampleDetail());
                 Verify(window);
+                navigator.Open(SampleSetup(services));
+                Verify(window);
+                navigator.Open(SampleScheduleEdit(services));
+                Verify(window);
             }
 
             return 0;
@@ -75,6 +81,58 @@ public static class SmokeTest
                 "Note"),
         ],
         ["Sample problem"])));
+
+    // The setup reads the app when it is shown, so it gets a reader that never calls Azure.
+    private static SetupViewModel SampleSetup(IServiceProvider services)
+    {
+        var subscription = new SubscriptionInfo("sub", "Sample", "tenant", "you@example.com", "Enabled");
+        var app = new AppServiceInfo("sub", "group", "sample-app", "sample-plan", "F1 Free", 1, "Running", "/plan");
+        return new SetupViewModel(
+            app,
+            [app],
+            subscription,
+            new SampleDetailsReader(),
+            services.GetRequiredService<AutomationStore>(),
+            services.GetRequiredService<ISetupStateReader>(),
+            services.GetRequiredService<SetupApplier>(),
+            services.GetRequiredService<IConfirmService>(),
+            services.GetRequiredService<INavigator>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+    }
+
+    private static ScheduleEditViewModel SampleScheduleEdit(IServiceProvider services)
+    {
+        var subscription = new SubscriptionInfo("sub", "Sample", "tenant", "you@example.com", "Enabled");
+        var zone = "America/Mexico_City";
+        var account = new AutomationDetails(
+            new AutomationRef(subscription, new AutomationAccountInfo("sub", "group", "sample-account")),
+            "identity",
+            [
+                new ScheduleInfo("sample-up", true, "Week", 1, ["Monday", "Friday"], null, new DateTimeOffset(2026, 12, 2, 7, 0, 0, TimeSpan.FromHours(-6)), zone),
+                new ScheduleInfo("sample-down", true, "Week", 1, ["Monday", "Friday"], null, new DateTimeOffset(2026, 12, 2, 21, 0, 0, TimeSpan.FromHours(-6)), zone),
+            ],
+            [], [], [], [], []);
+        return new ScheduleEditViewModel(
+            account,
+            "sample",
+            services.GetRequiredService<IScheduleEditor>(),
+            services.GetRequiredService<AutomationStore>(),
+            services.GetRequiredService<IConfirmService>(),
+            services.GetRequiredService<INavigator>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+    }
+
+    private sealed class SampleDetailsReader : IResourceDetailsReader
+    {
+        public Task<AppDetails> ReadAppAsync(SubscriptionInfo subscription, AppServiceInfo app, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new AppDetails("/site", "/plan", false, true, "1.2", true, false, "", "FtpsOnly", 1, [], 0, false, [], [], [])
+            {
+                PlanLocation = "eastus",
+            });
+
+        public Task<DatabaseDetails> ReadDatabaseAsync(SubscriptionInfo subscription, SqlDatabaseInfo database, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new DatabaseDetails(false, "Geo", 7, 24, []));
+    }
 
     private static void Verify(MainWindow window)
     {

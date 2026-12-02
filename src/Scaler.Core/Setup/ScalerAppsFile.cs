@@ -40,6 +40,12 @@ public sealed record PlanEntry(
     public string Key => $"{SubscriptionId}/{ResourceGroup}/{Plan}".ToLowerInvariant();
 }
 
+/// <summary>A plan that an Automation account's <c>ScalerApps</c> variable lists.</summary>
+/// <param name="Version">1 for the list of apps of runbook version 1, 2 for the version 2 format.</param>
+/// <param name="Schedule">The schedule of a version 2 entry; empty for version 1, which has no schedule names.</param>
+/// <param name="Entry">The version 2 entry, with its tiers and apps; null for version 1.</param>
+public sealed record ManagedPlan(string Key, string Schedule, int Version, PlanEntry? Entry);
+
 /// <summary>
 /// The <c>ScalerApps</c> variable, read and written the way runbook version 2 expects.
 /// Resources of a type this app does not know are kept as they are, so adding a plan
@@ -111,6 +117,35 @@ public sealed class ScalerAppsFile
         return obj["Resources"] is not null and not JsonArray
             ? Unusable(ScalerAppsKind.Invalid, "'Resources' is not a list.")
             : new ScalerAppsFile(ScalerAppsKind.Version2, "", obj);
+    }
+
+    /// <summary>The plans a variable lists, in either format. Anything unreadable lists none.</summary>
+    public static IReadOnlyList<ManagedPlan> Managed(string? text)
+    {
+        var file = Parse(text);
+        if (file.Kind == ScalerAppsKind.Version2)
+        {
+            return [.. file.Plans.Select(p => new ManagedPlan(p.Key, p.Schedule, 2, p))];
+        }
+
+        if (file.Kind != ScalerAppsKind.Version1 || text is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            return [.. (JsonNode.Parse(text) as JsonArray ?? [])
+                .OfType<JsonObject>()
+                .Select(o => $"{Text(o, "SubscriptionId")}/{Text(o, "ResourceGroup")}/{Text(o, "Plan")}".ToLowerInvariant())
+                .Where(k => k.Count(c => c == '/') == 2 && !k.Contains("//", StringComparison.Ordinal) && !k.EndsWith('/'))
+                .Distinct()
+                .Select(k => new ManagedPlan(k, "", 1, null))];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     public PlanEntry? Find(string subscriptionId, string resourceGroup, string plan)

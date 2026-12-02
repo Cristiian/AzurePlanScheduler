@@ -15,11 +15,17 @@ public sealed record Fact(string Label, string Value);
 public sealed record Check(string Title, string Result, CheckState State);
 
 /// <summary>One card of a screen: named values, results and a note.</summary>
+/// <param name="Command">An action on the card, such as Edit, with its label in <paramref name="CommandText"/>.</param>
 public sealed record DetailSection(
     string Title,
     IReadOnlyList<Fact> Facts,
     IReadOnlyList<Check> Checks,
-    string? Note = null);
+    string? Note = null,
+    System.Windows.Input.ICommand? Command = null,
+    string? CommandText = null)
+{
+    public bool HasCommand => Command is not null;
+}
 
 /// <summary>A screen made of cards that are read from Azure.</summary>
 public abstract partial class SectionsPageViewModel(string title) : PageViewModel(title)

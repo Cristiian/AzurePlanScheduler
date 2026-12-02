@@ -60,6 +60,9 @@ public sealed record AutomationDetails(
 {
     /// <summary>False when the jobs could not be read, so their total means nothing.</summary>
     public bool JobsRead { get; init; } = true;
+
+    /// <summary>The plans listed in the <c>ScalerApps</c> variable, if there is one.</summary>
+    public IReadOnlyList<Scaler.Core.Setup.ManagedPlan> Managed { get; init; } = [];
 }
 
 /// <summary>

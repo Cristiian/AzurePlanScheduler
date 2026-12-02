@@ -1,0 +1,83 @@
+<UserControl x:Class="Scaler.Wpf.Views.ScheduleEditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Schedule" FontSize="15" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Facts}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="300" Margin="0,12,16,0">
+                                <TextBlock Text="{Binding Label}" FontSize="12" Style="{StaticResource Muted}" />
+                                <TextBox Text="{Binding Value, Mode=OneWay}" Style="{StaticResource SelectableText}"
+                                         FontWeight="SemiBold" AutomationProperties.Name="{Binding Label}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="Plans and apps on this schedule" FontWeight="SemiBold" Margin="0,16,0,0" />
+                <ItemsControl ItemsSource="{Binding Plans}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource OptionalNote}" TextWrapping="Wrap"
+                           Text="Every plan listed follows the change. The tiers and the other options of each plan are changed with Reconfigure on the Resources screen." />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Days and times" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="Days" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                <ItemsControl ItemsSource="{Binding Days}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}" Margin="0,0,14,0" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel Margin="0,8,0,0">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Scale up at" Style="{StaticResource Muted}" />
+                        <TextBox Text="{Binding UpTime, UpdateSourceTrigger=PropertyChanged}" Width="90" AutomationProperties.Name="Scale up at" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Scale down at" Style="{StaticResource Muted}" />
+                        <TextBox Text="{Binding DownTime, UpdateSourceTrigger=PropertyChanged}" Width="90" AutomationProperties.Name="Scale down at" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Time zone" Style="{StaticResource Muted}" />
+                        <TextBox Text="{Binding TimeZone, UpdateSourceTrigger=PropertyChanged}" Width="220" AutomationProperties.Name="Time zone" />
+                    </StackPanel>
+                </WrapPanel>
+                <CheckBox Content="The schedule is on" IsChecked="{Binding Enabled}" Margin="0,12,0,0" />
+                <TextBlock Style="{StaticResource OptionalNote}" TextWrapping="Wrap"
+                           Text="Switching it off stops the automatic scaling. The plans stay on the tier they have." />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Notice}" Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Cancel" Style="{StaticResource OutlineButton}" Command="{Binding CancelCommand}" Margin="0,0,10,0" />
+            <Button Content="Save" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

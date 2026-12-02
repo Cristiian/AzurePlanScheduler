@@ -5,6 +5,7 @@ using Scaler.Core;
 using Scaler.Core.Cloud;
 using Scaler.Core.Logging;
 using Scaler.Core.Settings;
+using Scaler.Core.Setup;
 using Scaler.Core.SignIn;
 using Scaler.Wpf.ViewModels;
 using Scaler.Wpf.Views;
@@ -58,6 +59,16 @@ public static class Composition
         services.AddSingleton<InventoryStore>();
         services.AddSingleton<AutomationStore>();
         services.AddSingleton<IDetailPages, DetailPages>();
+
+        // Changing Azure: only the setup uses these, and only for a plan the person confirmed.
+        services.AddSingleton<IArmWriter, ArmWriter>();
+        services.AddSingleton<IRunbookSource, EmbeddedRunbook>();
+        services.AddSingleton<ISetupStateReader, SetupStateReader>();
+        services.AddSingleton<IPlaceReader, PlaceReader>();
+        services.AddSingleton<IScheduleSwitch, ScheduleSwitch>();
+        services.AddSingleton<IScheduleEditor>(provider => new ScheduleEditor(provider.GetRequiredService<IArmWriter>()));
+        services.AddSingleton<SetupApplier>();
+        services.AddSingleton<ISetupPages, SetupPages>();
 
         // The order here is the order of the side menu.
         services.AddSingleton<PageViewModel, ResourcesViewModel>();

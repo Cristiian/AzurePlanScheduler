@@ -170,11 +170,20 @@ A phase is finished when its **Done when** line is true.
       exists, `SetupPlanner` makes the change list and blockers, `SetupApplier`
       writes a confirmed plan, runs the test jobs and creates the schedules
       (`ArmWriter` is the only way the app writes to Azure Resource Manager)
-- [ ] Wizard: app and Automation account, schedule, review, apply and test
+- [x] Wizard screens: app and Automation account, schedule, review, apply and test
+      (opened from **Set up** on a Resources row; the four steps work against fakes
+      and the smoke test builds them; not yet seen or run against Azure by you)
 - [x] Check permission to assign roles (Azure's permissions call; a plan whose roles
       cannot be assigned is blocked with who to ask)
-- [ ] Preview of every change, with cost notice (the change list exists; the screen
-      and the cost text do not)
+- [x] Resources shows whether a plan is automated (from the `ScalerApps` variable of
+      each account): **Set up** for a plan nobody lists, **Reconfigure** for one on a
+      version 2 schedule (account and schedule locked, tiers and options editable),
+      disabled with the reason for one on a version 1 list. A plan whose app list is
+      written inside the runbook, as production's is, is not detected and shows as not
+      automated; the setup still refuses it, because its schedules are linked to
+      another runbook
+- [x] Preview of every change, with cost notice (review step: change list, blockers,
+      hours a week on the higher tier)
 - [ ] [Azure] Apply to the second account's test app
 - [ ] [Azure] Test scale up and scale down
 - [ ] [Azure] Enable the schedule
@@ -185,7 +194,16 @@ A phase is finished when its **Done when** line is true.
 
 ## Phase 6: Manage from the app
 
-- [ ] Schedules: create, edit, enable, delete, add and move resources
+- [ ] Schedules: create, edit, enable, delete, add and move resources (the Schedules
+      page has an Edit button on a complete version 2 schedule: days, times, time zone,
+      on/off, with every plan on it named before saving; not yet used against Azure
+      for days or time zone. Enable and
+      disable exist already as a button on the Resources row of a version 2 plan;
+      Azure's answer to switching a schedule whose first start is in the past is
+      still to be seen live). Editing a schedule's time: a full PUT of the same
+      schedule works and keeps its link (tried 2026-12-02 on a disabled test
+      schedule, 07:00 to 07:30 and back); changing the days, the time zone and an
+      enabled schedule were not tried
 - [ ] Block different schedules for apps on the same plan
 - [ ] Schedule and alert limits per Automation account
 - [ ] Manual scale up and down, restart and stop

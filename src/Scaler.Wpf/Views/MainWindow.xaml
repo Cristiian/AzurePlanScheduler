@@ -77,6 +77,12 @@
                         <DataTemplate DataType="{x:Type viewModels:UsageViewModel}">
                             <views:UsageView />
                         </DataTemplate>
+                        <DataTemplate DataType="{x:Type viewModels:ScheduleEditViewModel}">
+                            <views:ScheduleEditView />
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type viewModels:SetupViewModel}">
+                            <views:SetupView />
+                        </DataTemplate>
                         <DataTemplate DataType="{x:Type viewModels:SignInViewModel}">
                             <views:SignInView />
                         </DataTemplate>

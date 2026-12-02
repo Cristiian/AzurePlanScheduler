@@ -92,6 +92,9 @@ public sealed class SetupApplier(
         var accountId = AccountId(account);
         string? principalId = null;
 
+        // An existing account carries its own region: the runtime and the runbook go there.
+        var location = account.Location;
+
         foreach (var change in plan.Now)
         {
             if (change.State == ChangeState.Exists && change.Kind != ChangeKind.AutomationAccount)
@@ -118,7 +121,13 @@ public sealed class SetupApplier(
                             }, cancellationToken).ConfigureAwait(false);
                         }
 
-                        principalId = await ReadIdentityAsync(automationSubscription, accountId, cancellationToken).ConfigureAwait(false);
+                        var read = await ReadAccountAsync(automationSubscription, accountId, cancellationToken).ConfigureAwait(false);
+                        principalId = read.PrincipalId;
+                        if (location.Length == 0)
+                        {
+                            location = read.Location;
+                        }
+
                         break;
                     case ChangeKind.Role:
                         await AssignRoleAsync(
@@ -134,7 +143,7 @@ public sealed class SetupApplier(
                         await Put(automationSubscription, $"{accountId}/runtimeEnvironments/{SetupPlanner.RuntimeEnvironment}?{Api}", new
                         {
                             name = SetupPlanner.RuntimeEnvironment,
-                            location = account.Location,
+                            location,
                             properties = new
                             {
                                 runtime = new { language = "PowerShell", version = "7.6" },
@@ -143,7 +152,7 @@ public sealed class SetupApplier(
                         }, cancellationToken).ConfigureAwait(false);
                         break;
                     case ChangeKind.Runbook:
-                        await PublishRunbookAsync(automationSubscription, accountId, account.Location, cancellationToken).ConfigureAwait(false);
+                        await PublishRunbookAsync(automationSubscription, accountId, location, cancellationToken).ConfigureAwait(false);
                         break;
                     default:
                         throw new InvalidOperationException($"{change.Kind} is not a step before the tests.");
@@ -255,7 +264,7 @@ public sealed class SetupApplier(
                         name = change.Reference,
                         properties = new
                         {
-                            startTime = FirstStart(time, request.TimeZone).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
+                            startTime = ScheduleTimes.Format(FirstStart(time, request.TimeZone)),
                             frequency = "Week",
                             interval = 1,
                             timeZone = request.TimeZone,
@@ -295,32 +304,7 @@ public sealed class SetupApplier(
     }
 
     /// <summary>The next time of day in the schedule's zone that is at least ten minutes away.</summary>
-    public DateTimeOffset FirstStart(TimeOnly time, string timeZone)
-    {
-        TimeZoneInfo zone;
-        try
-        {
-            zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            throw new InvalidOperationException($"Windows does not know the time zone '{timeZone}'.");
-        }
-
-        var local = TimeZoneInfo.ConvertTime(_now(), zone);
-        var day = DateOnly.FromDateTime(local.DateTime);
-        while (true)
-        {
-            var wall = day.ToDateTime(time);
-            var start = new DateTimeOffset(wall, zone.GetUtcOffset(wall));
-            if (start >= local.AddMinutes(10))
-            {
-                return start;
-            }
-
-            day = day.AddDays(1);
-        }
-    }
+    public DateTimeOffset FirstStart(TimeOnly time, string timeZone) => ScheduleTimes.FirstStart(_now(), time, timeZone);
 
     /// <summary>What to tell the person: Azure's own words for a refused write, since they say why.</summary>
     private static string Say(Exception error) =>
@@ -369,7 +353,10 @@ public sealed class SetupApplier(
         throw new InvalidOperationException("Microsoft.Automation is still registering. Try again in a minute.");
     }
 
-    private async Task<string> ReadIdentityAsync(SubscriptionInfo subscription, string accountId, CancellationToken cancellationToken)
+    private async Task<(string PrincipalId, string Location)> ReadAccountAsync(
+        SubscriptionInfo subscription,
+        string accountId,
+        CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < 12; attempt++)
         {
@@ -377,7 +364,7 @@ public sealed class SetupApplier(
             var principal = account.Text("identity", "principalId");
             if (principal.Length > 0)
             {
-                return principal;
+                return (principal, account.Text("location"));
             }
 
             await _delay(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);

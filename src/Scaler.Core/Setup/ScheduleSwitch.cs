@@ -1,0 +1,83 @@
+using System.Text.Json;
+using Scaler.Core.Cloud;
+
+namespace Scaler.Core.Setup;
+
+/// <summary>What an Automation account really does for a schedule of the app.</summary>
+public enum ScheduleState
+{
+    /// <summary>Neither <c>name-up</c> nor <c>name-down</c> exists.</summary>
+    NotCreated,
+
+    /// <summary>One of the two is missing, or one is not linked to the runbook.</summary>
+    Incomplete,
+
+    /// <summary>Both exist and are linked, and at least one is switched off.</summary>
+    Off,
+
+    /// <summary>Both exist, are linked and are switched on.</summary>
+    On,
+}
+
+public static class ScheduleStates
+{
+    public static ScheduleState Of(AutomationDetails account, string schedule)
+    {
+        if (schedule.Length == 0)
+        {
+            return ScheduleState.NotCreated;
+        }
+
+        var parts = new[] { $"{schedule}-up", $"{schedule}-down" }
+            .Select(name => account.Schedules.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (parts.All(p => p is null))
+        {
+            return ScheduleState.NotCreated;
+        }
+
+        var linked = parts.All(p => p is not null && account.Links.Any(l =>
+            l.ScheduleName.Equals(p.Name, StringComparison.OrdinalIgnoreCase)
+            && l.RunbookName.Equals(SetupPlanner.RunbookName, StringComparison.OrdinalIgnoreCase)));
+        return !linked ? ScheduleState.Incomplete
+            : parts.All(p => p!.Enabled) ? ScheduleState.On
+            : ScheduleState.Off;
+    }
+}
+
+public interface IScheduleSwitch
+{
+    /// <summary>
+    /// Switches both Automation schedules of an app schedule on or off. This changes Azure:
+    /// ask first. Switching off leaves the plans on the tier they have.
+    /// </summary>
+    Task SetEnabledAsync(
+        AutomationDetails account,
+        string schedule,
+        bool enabled,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class ScheduleSwitch(IArmWriter writer) : IScheduleSwitch
+{
+    public async Task SetEnabledAsync(
+        AutomationDetails account,
+        string schedule,
+        bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        if (ScheduleStates.Of(account, schedule) is ScheduleState.NotCreated or ScheduleState.Incomplete)
+        {
+            throw new InvalidOperationException($"The schedule '{schedule}' is not complete in {account.Reference.Account.Name}.");
+        }
+
+        var body = JsonSerializer.Serialize(new { properties = new { isEnabled = enabled } });
+        foreach (var part in new[] { $"{schedule}-up", $"{schedule}-down" })
+        {
+            await writer.SendAsync(
+                account.Reference.Subscription,
+                new ArmWrite(HttpMethod.Patch, $"{account.Reference.Id}/schedules/{Uri.EscapeDataString(part)}?api-version=2024-10-23", body),
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+}

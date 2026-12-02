@@ -1,5 +1,10 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Scaler.Core.Cloud;
+using Scaler.Core.Setup;
+using Scaler.Wpf.Services;
 
 namespace Scaler.Wpf.ViewModels;
 
@@ -45,16 +50,24 @@ public abstract class AutomationPageViewModel : SectionsPageViewModel
     }
 }
 
-public sealed class SchedulesViewModel(InventoryStore inventory, AutomationStore automation)
+public sealed class SchedulesViewModel(
+    InventoryStore inventory,
+    AutomationStore automation,
+    INavigator? navigator = null,
+    IScheduleEditor? editor = null,
+    IConfirmService? confirm = null,
+    ILoggerFactory? loggers = null)
     : AutomationPageViewModel("Schedules", inventory, automation)
 {
+    private readonly AutomationStore _automation = automation;
+
     protected override string NothingFound => "The Automation accounts have no schedules.";
 
     protected override IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts) =>
         accounts.SelectMany(account => ScheduleGroup.From(account.Schedules)
             .Select(group => Section(account, group)));
 
-    private static DetailSection Section(AutomationDetails account, ScheduleGroup group)
+    private DetailSection Section(AutomationDetails account, ScheduleGroup group)
     {
         var first = group.Parts.First();
         var facts = new List<Fact>
@@ -82,12 +95,32 @@ public sealed class SchedulesViewModel(InventoryStore inventory, AutomationStore
             facts.Add(new("Next scale down", Format.Time(down.NextRun)));
         }
 
+        // Version 2 accounts keep the plans of each schedule in the ScalerApps variable.
+        var plans = account.Managed
+            .Where(m => m.Version == 2 && m.Entry is not null && m.Schedule.Equals(group.Name, StringComparison.OrdinalIgnoreCase))
+            .Select(m => $"{m.Entry!.Plan} ({string.Join(", ", m.Entry.Sites.Select(s => s.Name))})")
+            .ToList();
+        if (plans.Count > 0)
+        {
+            facts.Add(new("Plans and apps on it", string.Join("; ", plans)));
+        }
+
         return new DetailSection(
             group.Name,
             facts,
             [.. group.Parts.Select(part => CheckOf(account, part))],
-            "Times are in the schedule's time zone. The apps a schedule changes are written in the "
-            + "runbook; they will be listed here once the account uses runbook version 2.");
+            plans.Count > 0
+                ? "Times are in the schedule's time zone."
+                : "Times are in the schedule's time zone. The apps a schedule changes are written in the "
+                  + "runbook; they are listed here for accounts that use runbook version 2.",
+            // Only a schedule that runs the version 2 runbook is the app's to edit.
+            navigator is not null && editor is not null && confirm is not null
+                && ScheduleStates.Of(account, group.Name) is ScheduleState.On or ScheduleState.Off
+                ? new RelayCommand(() => navigator.Open(new ScheduleEditViewModel(
+                    account, group.Name, editor, _automation, confirm, navigator,
+                    (loggers ?? NullLoggerFactory.Instance).CreateLogger<ScheduleEditViewModel>())))
+                : null,
+            "Edit");
     }
 
     private static string Days(ScheduleInfo schedule)

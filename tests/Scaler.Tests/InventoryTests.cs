@@ -19,7 +19,19 @@ public sealed class InventoryTests
             new(name, () => Task.FromResult(new SectionResult([], [])));
     }
 
-    private static ResourcesViewModel Resources(App app) => new(app.Inventory, new FakeDetailPages(), app.Navigator);
+    private sealed class FakeSetupPages : ISetupPages
+    {
+        public ManagedSetup? Asked { get; private set; }
+
+        public SetupViewModel For(AppServiceInfo app, ManagedSetup? managed = null)
+        {
+            Asked = managed;
+            throw new NotSupportedException();
+        }
+    }
+
+    private static ResourcesViewModel Resources(App app, FakeSetupPages? setup = null) =>
+        new(app.Inventory, new FakeDetailPages(), setup ?? new FakeSetupPages(), app.Automation, app.Navigator);
 
     private static AccountsViewModel Accounts(App app, FakeClipboard? clipboard = null) =>
         new(app.Inventory, clipboard ?? new FakeClipboard(), app.Navigator, app.Settings, app.AddAccount);
