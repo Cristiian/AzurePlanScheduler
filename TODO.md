@@ -204,7 +204,9 @@ only through the app: yes. Scaling on schedule: not seen; see above.)
 
 ## Phase 6: Manage from the app
 
-- [ ] Schedules: create, edit, enable, delete, add and move resources (the Schedules
+- [ ] Schedules: create, edit, enable, delete, add and move resources (a **New schedule**
+      button on the Schedules page creates `name-up` and `name-down` in an account that has
+      the runbook, switched off, and a schedule with no plan cannot be switched on; the Schedules
       page has an Edit button on a complete version 2 schedule: days, times, time zone,
       on/off, with every plan on it named before saving; not yet used against Azure
       for days or time zone. Enable and

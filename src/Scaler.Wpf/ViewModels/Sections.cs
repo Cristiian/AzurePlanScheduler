@@ -30,6 +30,16 @@ public sealed record DetailSection(
 /// <summary>A screen made of cards that are read from Azure.</summary>
 public abstract partial class SectionsPageViewModel(string title) : PageViewModel(title)
 {
+    /// <summary>A button next to Refresh, such as New schedule; none by default.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasToolbarCommand))]
+    private System.Windows.Input.ICommand? _toolbarCommand;
+
+    [ObservableProperty]
+    private string _toolbarText = "";
+
+    public bool HasToolbarCommand => ToolbarCommand is not null;
+
     [ObservableProperty]
     private IReadOnlyList<DetailSection> _sections = [];
 

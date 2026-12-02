@@ -49,6 +49,13 @@ public static class SmokeTest
                 Verify(window);
                 navigator.Open(SampleScheduleEdit(services));
                 Verify(window);
+                navigator.Open(new ScheduleNewViewModel(
+                    services.GetRequiredService<AutomationStore>(),
+                    services.GetRequiredService<IScheduleCreator>(),
+                    services.GetRequiredService<IConfirmService>(),
+                    navigator,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+                Verify(window);
             }
 
             return 0;

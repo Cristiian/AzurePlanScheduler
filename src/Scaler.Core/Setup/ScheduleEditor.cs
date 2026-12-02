@@ -109,6 +109,11 @@ public sealed class ScheduleEditor(IArmWriter writer, Func<DateTimeOffset>? now 
                 $"The schedule '{schedule}' is not a complete schedule of {SetupPlanner.RunbookName} in {account.Reference.Account.Name}.");
         }
 
+        if (edit.Enabled && ScheduleStates.PlansOn(account, schedule) == 0)
+        {
+            throw new InvalidOperationException($"No plan is on the schedule '{schedule}' yet: its runs would fail. Add a plan first, or leave it off.");
+        }
+
         foreach (var (part, time) in new[] { ($"{schedule}-up", edit.UpTime), ($"{schedule}-down", edit.DownTime) })
         {
             var body = JsonSerializer.Serialize(new

@@ -21,6 +21,13 @@ public enum ScheduleState
 
 public static class ScheduleStates
 {
+    /// <summary>
+    /// How many plans of the app's list use the schedule. The runbook fails a job for a
+    /// schedule with none, so such a schedule is not switched on.
+    /// </summary>
+    public static int PlansOn(AutomationDetails account, string schedule) =>
+        account.Managed.Count(m => m.Version == 2 && m.Schedule.Equals(schedule, StringComparison.OrdinalIgnoreCase));
+
     public static ScheduleState Of(AutomationDetails account, string schedule)
     {
         if (schedule.Length == 0)
@@ -69,6 +76,11 @@ public sealed class ScheduleSwitch(IArmWriter writer) : IScheduleSwitch
         if (ScheduleStates.Of(account, schedule) is ScheduleState.NotCreated or ScheduleState.Incomplete)
         {
             throw new InvalidOperationException($"The schedule '{schedule}' is not complete in {account.Reference.Account.Name}.");
+        }
+
+        if (enabled && ScheduleStates.PlansOn(account, schedule) == 0)
+        {
+            throw new InvalidOperationException($"No plan is on the schedule '{schedule}' yet: its runs would fail. Add a plan first.");
         }
 
         var body = JsonSerializer.Serialize(new { properties = new { isEnabled = enabled } });

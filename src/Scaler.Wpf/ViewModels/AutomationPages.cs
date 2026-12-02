@@ -56,16 +56,39 @@ public sealed class SchedulesViewModel(
     INavigator? navigator = null,
     IScheduleEditor? editor = null,
     IConfirmService? confirm = null,
-    ILoggerFactory? loggers = null)
+    ILoggerFactory? loggers = null,
+    IScheduleCreator? creator = null)
     : AutomationPageViewModel("Schedules", inventory, automation)
 {
     private readonly AutomationStore _automation = automation;
 
+    /// <summary>Opens the screen that makes a schedule; built here so the page can offer it.</summary>
+    public ScheduleNewViewModel? NewSchedule() =>
+        navigator is not null && creator is not null && confirm is not null
+            ? new ScheduleNewViewModel(
+                _automation, creator, confirm, navigator, (loggers ?? NullLoggerFactory.Instance).CreateLogger<ScheduleNewViewModel>())
+            : null;
+
+    private RelayCommand? _newCommand;
+
+    // The button is there only when an account could take the schedule: with none that has
+    // the runbook, it could do nothing.
+    private void UpdateToolbar(IReadOnlyList<AutomationDetails> accounts)
+    {
+        var offered = navigator is not null && creator is not null && confirm is not null
+            && accounts.Any(ScheduleCreator.HasRunbook);
+        ToolbarText = offered ? "New schedule" : "";
+        ToolbarCommand = offered ? _newCommand ??= new RelayCommand(() => navigator!.Open(NewSchedule()!)) : null;
+    }
+
     protected override string NothingFound => "The Automation accounts have no schedules.";
 
-    protected override IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts) =>
-        accounts.SelectMany(account => ScheduleGroup.From(account.Schedules)
+    protected override IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts)
+    {
+        UpdateToolbar(accounts);
+        return accounts.SelectMany(account => ScheduleGroup.From(account.Schedules)
             .Select(group => Section(account, group)));
+    }
 
     private DetailSection Section(AutomationDetails account, ScheduleGroup group)
     {

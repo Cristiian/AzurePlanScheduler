@@ -5,6 +5,9 @@
         <DockPanel Margin="0,0,0,16">
             <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Refresh"
                     Command="{Binding RefreshCommand}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="{Binding ToolbarText}"
+                    Command="{Binding ToolbarCommand}" Margin="0,0,10,0"
+                    Visibility="{Binding HasToolbarCommand, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding Status}" Style="{StaticResource Muted}" VerticalAlignment="Center"
                        AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
