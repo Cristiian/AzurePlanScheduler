@@ -123,8 +123,14 @@ A phase is finished when its **Done when** line is true.
       from the 7.2 environment to 7.6 and check that the link keeps working
       (`automation-template/test-migration.ps1`: the schedule fired on 7.6.9 after
       the move)
-- [ ] [Azure] Run the scaler's own runbook on 7.6 against the test app before the
-      production runbook moves
+- [x] [Azure] Run the scaler's own runbook on 7.6 against the test app before the
+      production runbook moves (`Scale-Resources` on `second-automation`, no
+      schedules: Down unchanged, Up to B1 with Always On, Down to F1; the F1
+      blockers, a refused change and RestoreLater were not tried live)
+- [ ] **(you)** [Azure] Later test, on the test account: give the test plan one
+      F1 blocker at a time (a second app, a custom domain, a slot) and check that
+      Down changes nothing and says why. Also a refused tier change and
+      `RestoreLater`, which have only run against mocks
 - [x] **(you)** Keep the test account for this and phase 5 (decided 2026-12-01).
       It holds the `PowerShell-7.6` environment, the `Test-Runtime` and
       `Test-Migration` runbooks and one finished schedule with its link. Remove
@@ -132,19 +138,30 @@ A phase is finished when its **Done when** line is true.
       `test-runtime.ps1 -Remove -Apply`
 - [ ] **(you)** Decide whether to move the production runbook off the retired 7.2
       runtime now, as its own change, or with phase 6
-- [ ] Define the `ScalerApps` format: `Schedule`, resource type, per-resource settings
-- [ ] Add the `Schedule` parameter
-- [ ] Other-tier options: skip, restore later, always apply
-- [ ] Checks that block F1; never leave Always On off after a rejected change
-- [ ] Handle instance count
-- [ ] Save settings before a change; keep 10; never overwrite the good copy
+- [x] Define the `ScalerApps` format: `Schedule`, resource type, per-resource
+      settings (`DESIGN.md`, `automation-template/apps.v2.example.json`;
+      reviewed 2026-12-01: other-tier option per resource, version 1 not read)
+- [x] Add the `Schedule` parameter (`runbook/Scale-Resources.ps1`)
+- [x] Other-tier options: skip, restore later, always apply
+- [x] Checks that block F1; never leave Always On off after a rejected change
+      (blockers still to confirm against Azure on the test app)
+- [x] Handle instance count
+- [x] Save settings before a change; keep 10; never overwrite the good copy
+      (`ScalerState` variable: a history of 10 per plan, and the RestoreLater copy,
+      which an earlier unrestored copy is never replaced by; nothing changes if the
+      settings cannot be saved)
 - [x] Confirm the size limit of Automation variables (1,048,576 characters per
       value; the limit on variables per account was not found)
-- [ ] One result per resource in the job output
-- [ ] Tests for the decision logic (Pester)
-- [ ] Update `deploy-rest.ps1` for the new format and schedule names
+- [x] One result per resource in the job output
+- [x] Tests for the decision logic (Pester 5, 70 pass on Windows PowerShell 5.1;
+      not yet run on PowerShell 7 or in CI)
+- [x] Update `deploy-rest.ps1` for the new format and schedule names (version 2
+      file: runtime environment, `ScalerState`, `<schedule>-up/down` with `Schedule`;
+      stops if a schedule is linked to another runbook; previewed on the test
+      account, version 1 path unchanged, not applied)
 
-**Done when:** tests pass and a test job works on a test resource.
+**Done when:** tests pass and a test job works on a test resource. (True since
+2026-12-01 for the clear case; production still runs version 1.)
 
 ## Phase 5: Setup wizard, first deployment
 

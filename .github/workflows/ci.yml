@@ -14,3 +14,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet test AzurePlanScheduler.slnx -c Release
+      - name: Runbook tests
+        shell: pwsh
+        run: Invoke-Pester -Path automation-template/tests -CI

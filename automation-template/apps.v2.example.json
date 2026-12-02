@@ -1,0 +1,16 @@
+{
+  "Version": 2,
+  "Resources": [
+    {
+      "Type": "AppServicePlan",
+      "Schedule": "weekday",
+      "OtherTier": "Skip",
+      "SubscriptionId": "<subscription-id>",
+      "ResourceGroup": "my-app-rg",
+      "Plan": "my-app-plan",
+      "Sites": [ { "Name": "my-app", "AlwaysOn": true } ],
+      "Up":   { "Sku": "B1", "Tier": "Basic", "Instances": 1 },
+      "Down": { "Sku": "F1", "Tier": "Free" }
+    }
+  ]
+}

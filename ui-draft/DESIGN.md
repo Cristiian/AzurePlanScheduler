@@ -190,8 +190,8 @@ tenant. Another tenant needs its own.
 
 ## Schedules
 
-A schedule has a name, days, up and down times, time zone, the other-tier option
-and an enabled switch. It lives in one Automation account, so it is shared only
+A schedule has a name, days, up and down times, time zone and an enabled switch.
+The other-tier option is not part of it: each resource has its own. It lives in one Automation account, so it is shared only
 among resources that account runs.
 
 Mapping to Azure:
@@ -216,9 +216,10 @@ current runbook ignores this: scale-up replaces the tier with B1, and scale-down
 turns Always On off and then asks for F1, so a rejected change leaves Always On
 off on the higher tier.
 
-New behavior, chosen per schedule:
+New behavior, chosen per resource (per plan), so plans on one schedule can
+differ:
 
-| Option | When the tier is neither of the schedule's two |
+| Option | When the tier is neither of the resource's two |
 |---|---|
 | Skip and notify (default) | Change nothing and report it |
 | Scale down, restore later | Save tier and instance count, scale down, restore them at scale-up |
@@ -228,6 +229,101 @@ Before any change, the runbook reads the plan and checks what may block F1: more
 than one instance, custom domain or TLS binding, deployment slots, virtual
 network integration, other apps on the plan. If something blocks it, it changes
 nothing and reports why. Confirm each blocker against Azure during testing.
+
+## ScalerApps format (version 2)
+
+*Draft for review.* The Automation variable `ScalerApps` holds one JSON object. The
+app writes it and the runbook reads it; nobody edits it by hand. Days and times are
+not in it: they live in the Automation schedules, which stay the one place to read
+them. The runbook version 1 format (a bare array of apps) is not read by version 2;
+it stops with a message that says so.
+
+```json
+{
+  "Version": 2,
+  "Resources": [
+    {
+      "Type": "AppServicePlan",
+      "Schedule": "weekday",
+      "OtherTier": "Skip",
+      "SubscriptionId": "<subscription-id>",
+      "ResourceGroup": "my-app-rg",
+      "Plan": "my-app-plan",
+      "Sites": [ { "Name": "my-app", "AlwaysOn": true } ],
+      "Up":   { "Sku": "B1", "Tier": "Basic", "Instances": 1 },
+      "Down": { "Sku": "F1", "Tier": "Free" }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `Version` | `2`. A higher number stops the runbook, so an old runbook never half-reads a new format |
+| `Resources[].OtherTier` | What to do when the tier is neither `Up` nor `Down`: `Skip` (default), `RestoreLater` or `Apply`, as in Plan on another tier. It belongs to the resource, so plans on one schedule can differ |
+| `Resources[].Type` | `AppServicePlan` now. `SqlDatabase` and `FlexibleServer` come with phases 8 and 9; a type the runbook does not know is skipped and reported |
+| `Resources[].Schedule` | The schedule that runs it; its Automation schedules are `<name>-up` and `<name>-down`. A job acts only on records with its schedule's name. Days and times are not stored here, so there is no separate schedule list |
+| `Plan` and `Sites` | The record is the plan, because the tier belongs to it. Each site keeps its own `AlwaysOn` (default `true`). A plan appears once, and every app on it is in `Sites` |
+| `Up` and `Down` | The settings during and outside hours: `Sku`, `Tier` and, for `Up`, an optional `Instances`. `Down` never sets instances: Free allows one, and more than one blocks the change |
+
+A resource that is not in the list is not scheduled, which is how a database or a
+server stays off.
+
+The runbook takes `Direction` (`Up` or `Down`), `Schedule` (required) and an optional
+`Kinds` (types to act on, default all), kept for the extra Automation schedules that
+databases and servers will need to run earlier. Before any change it reads the whole
+variable and checks it: valid JSON, `Version`, required fields, known `Direction` and
+`OtherTier`, `Up` and `Down` skus that differ, and no plan twice. If a check fails it changes
+nothing.
+
+**What the runbook does with an App Service plan** (the tier read just before acting):
+
+| Direction | Tier now | Skip | RestoreLater | Apply |
+|---|---|---|---|---|
+| Up | `Up` sku | Nothing, Always On is made sure | same | same |
+| Up | `Down` sku | Scale up | Scale up, or with a saved copy restore that tier and instance count instead | Scale up |
+| Up | Another | Report only | Report only | Scale up |
+| Down | `Down` sku | Nothing | Nothing | Nothing |
+| Down | `Up` sku | Scale down | Scale down | Scale down |
+| Down | Another | Report only | Save tier, instances and Always On, then scale down | Scale down |
+
+Scaling down, in this order: read the plan and the sites; run the checks that may block
+F1; if any blocks, change nothing and report why; remember each site's Always On; turn
+it off; change the tier; if the tier change is refused, put Always On back as it was
+and report the failure. A rejected change never leaves Always On off.
+
+Each run prints **one result line per resource**, as JSON, so the app can show it:
+`Schedule`, `Direction`, `Type`, `Resource`, `SubscriptionId`, `Outcome` (`Changed`,
+`Unchanged`, `Skipped` or `Failed`), `Reason`, `Before` and `After`. The job fails at
+the end if any resource failed, after every resource was tried.
+
+The runbook remembers things in a second variable, `ScalerState`, a JSON object by
+`subscription/resource group/plan`. It must exist (`{}`; the deployment creates it and never
+writes it again). Each plan has:
+
+- `History`: the settings just before each change (time, direction, schedule, sku, tier,
+  instances, and each listed site's Always On), the last 10. If it cannot be saved, the
+  runbook changes nothing and reports the plan as failed.
+- `Restore`: with `RestoreLater`, the tier the plan was on before it was scaled down, put
+  back at the next scale up and then cleared. A copy that was never restored is not
+  replaced by a newer one (the newer tier stays in the history only), so the good copy is
+  never lost.
+
+Both are read and written with `Get-AutomationVariable` and `Set-AutomationVariable`.
+
+The runbook is `automation-template/runbook/Scale-Resources.ps1`, tested by
+`automation-template/tests/Scale-Resources.Tests.ps1` (Pester 5, Azure calls mocked).
+
+Confirmed on 2026-12-01, on the test account (PowerShell 7.6.9): `Get-AutomationVariable` and
+`Set-AutomationVariable` work; Down on F1 reported `Unchanged`; Up went F1 to B1 with Always On
+turned on; Down went back to F1 with Always On turned off first; each change saved its snapshot
+in `ScalerState`.
+
+Unconfirmed: that each F1 blocker above is one Azure really enforces (instances, slots, virtual
+network, custom domain, other apps on the plan; the test app had none, so only the clear case ran);
+a refused tier change on a live plan; `RestoreLater` live; how
+the schedule limit per account applies to the two or three Automation schedules that
+one schedule of the app needs.
 
 ## Runbook runtime
 
@@ -312,9 +408,8 @@ the schedule limit per account and the minimum interval.
 ## Resources
 
 A resource is an App Service (with its plan), a SQL database, or a PostgreSQL or
-MySQL flexible server. The schedule holds days, hours, time zone and the
-other-tier option. **Each resource holds its own settings** for during and outside
-hours, so one schedule can mix types.
+MySQL flexible server. The schedule holds days, hours and time zone. **Each resource holds its own settings** for during and outside
+hours, and its own other-tier option, so one schedule can mix types.
 
 ## Databases
 
