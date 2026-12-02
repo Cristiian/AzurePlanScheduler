@@ -88,7 +88,8 @@ Role assignments can take a few minutes to propagate before the first run works.
 *Create a runbook*.
 - Name: `Scale-AppServicePlan`
 - Type: **PowerShell**
-- Runtime version: **7.2** (or the latest 7.x offered)
+- Runtime version: **7.6**. 7.2 is retired; a newer runtime may need a runtime
+  environment, which the portal offers when you create the runbook
 - Create.
 
 Paste the script below into the editor, then **Save** and **Publish**.
@@ -259,4 +260,7 @@ If you would rather edit config than the runbook when adding apps:
   (`Az.Accounts`), which is preinstalled — no module imports or version pinning
   needed. If you later switch to `Set-AzAppServicePlan` / `Set-AzWebApp`,
   import `Az.Websites` into the Automation Account first.
-- **PowerShell 7.2 runtime** is recommended; the script also works on 5.1.
+- **Runtime:** PowerShell 7.2 was retired by Azure Automation on 30 September
+  2026: runbooks on it still run but get no security updates. Use PowerShell 7.6
+  for new runbooks (see `ui-draft/DESIGN.md`, Runbook runtime). The script also
+  works on 5.1.

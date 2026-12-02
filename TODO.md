@@ -113,14 +113,33 @@ A phase is finished when its **Done when** line is true.
 
 ## Phase 4: Runbook version 2
 
-- [ ] Confirm which PowerShell runtime Azure Automation currently supports
+- [x] Confirm which PowerShell runtime Azure Automation currently supports
+      (7.2 is retired; target 7.6, see `DESIGN.md`)
+- [x] [Azure] Create the PowerShell 7.6 runtime environment and a runbook through
+      the API on the test account; confirm `Invoke-AzRestMethod` is available
+      there (`automation-template/test-runtime.ps1`: PowerShell 7.6.9, Az 15.1.0,
+      identity sign-in and `Invoke-AzRestMethod` worked)
+- [x] [Azure] On the test account, move a runbook that has a schedule and a link
+      from the 7.2 environment to 7.6 and check that the link keeps working
+      (`automation-template/test-migration.ps1`: the schedule fired on 7.6.9 after
+      the move)
+- [ ] [Azure] Run the scaler's own runbook on 7.6 against the test app before the
+      production runbook moves
+- [x] **(you)** Keep the test account for this and phase 5 (decided 2026-12-01).
+      It holds the `PowerShell-7.6` environment, the `Test-Runtime` and
+      `Test-Migration` runbooks and one finished schedule with its link. Remove
+      them with `test-migration.ps1 -Stage Cleanup -Apply`, and the account with
+      `test-runtime.ps1 -Remove -Apply`
+- [ ] **(you)** Decide whether to move the production runbook off the retired 7.2
+      runtime now, as its own change, or with phase 6
 - [ ] Define the `ScalerApps` format: `Schedule`, resource type, per-resource settings
 - [ ] Add the `Schedule` parameter
 - [ ] Other-tier options: skip, restore later, always apply
 - [ ] Checks that block F1; never leave Always On off after a rejected change
 - [ ] Handle instance count
 - [ ] Save settings before a change; keep 10; never overwrite the good copy
-- [ ] Confirm the size limit of Automation variables
+- [x] Confirm the size limit of Automation variables (1,048,576 characters per
+      value; the limit on variables per account was not found)
 - [ ] One result per resource in the job output
 - [ ] Tests for the decision logic (Pester)
 - [ ] Update `deploy-rest.ps1` for the new format and schedule names

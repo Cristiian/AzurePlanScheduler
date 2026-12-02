@@ -23,6 +23,7 @@ schedules linked with `Direction`, the two role assignments per app, and a
 | `runbook/Scale-AppServicePlan.ps1` | Generic runbook. Reads its app list from the `ScalerApps` Automation Variable — no per-project code edits. |
 | `deploy.ps1` | Primary deployment script (needs the Az PowerShell module). |
 | `deploy-rest.ps1` | Same deployment through the Azure CLI and REST, no Az module. Previews unless `-Apply`; add `-WithSchedules` after a manual test. `Get-Help .\deploy-rest.ps1 -Examples` shows usage. |
+| `test-runtime.ps1`, `runbook/Test-Runtime.ps1` | Tries a PowerShell 7.x runtime on a **test** subscription: an Automation account, a runtime environment and one probe job. Previews unless `-Apply`; `-Remove -Apply` deletes the account. It grants no roles and touches no app. |
 | `apps.example.json` | Example app list (becomes `ScalerApps`). Copy it to `apps.<name>.local.json`, which is not committed. |
 | `bicep/main.bicep` | Declarative alternative. |
 | `bicep/main.parameters.example.json` | Example Bicep params. |

@@ -229,6 +229,72 @@ than one instance, custom domain or TLS binding, deployment slots, virtual
 network integration, other apps on the plan. If something blocks it, it changes
 nothing and reports why. Confirm each blocker against Azure during testing.
 
+## Runbook runtime
+
+Read in Microsoft's documentation on 2026-12-01:
+
+| Runtime | State |
+|---|---|
+| PowerShell 7.2 | Retired by Azure Automation on 30 September 2026. Runbooks "may continue to run" but get no security updates or support. Community support ended 8 November 2024 |
+| PowerShell 7.4 | Still listed as supported by Automation; community support ended 10 November 2026 |
+| PowerShell 7.6 (LTS) | Generally available in Automation since July 2026; community support until 14 November 2028; default Az module 15.1.0 |
+
+The production runbook is `PowerShell72` on the system runtime environment
+`PowerShell-7.2` (Az 11.2.0), so it runs but is unsupported. **Version 2 targets
+PowerShell 7.6.** Moving production waits for phase 6, unless it is worth doing
+sooner as a separate change.
+
+Deploying a 7.x runbook by REST, api-version `2024-10-23`:
+
+- No system runtime environment exists for 7.4 or later. Create one:
+  `PUT .../runtimeEnvironments/<name>` with `properties.runtime`
+  (`language` `PowerShell`, `version` `7.6`) and `properties.defaultPackages`.
+- Create the runbook with `runbookType` `PowerShell` and `runtimeEnvironment` set
+  to that name. Upload the script with `PUT .../runbooks/<name>/draft/content`
+  (`text/plain`), then `POST .../publish`.
+- Variables: `PUT .../variables/<name>` with `properties.value` as a string, so
+  the JSON of `ScalerApps` is serialized to text and quoted. One value holds at
+  most 1,048,576 characters; the limit on variables per account was not found.
+- Managed identity: `Connect-AzAccount -Identity`.
+
+Tried on a test account on 2026-12-01 with `automation-template/test-runtime.ps1`:
+
+- The runtime environment call accepted version `7.6` and an Az package of
+  `15.1.0` (Azure stores the package name as `az`).
+- A runbook of type `PowerShell` with `runtimeEnvironment` set, its content upload
+  (`text/powershell`) and its publish all worked.
+- One job completed on PowerShell 7.6.9 (Windows Server 2022) with Az 15.1.0,
+  Az.Accounts 5.3.1, Az.Resources 9.0.0, Az.Websites 3.4.2 and Az.Automation 1.11.2.
+  `Connect-AzAccount -Identity` signed in and `Invoke-AzRestMethod` ran (HTTP 200
+  on a read that needs no role). The first job took about a minute to start.
+
+Moving a runbook between runtimes, tried the same day with
+`automation-template/test-migration.ps1` on a runbook shaped like the scaler's
+(type `PowerShell72`, parameter `Direction`, one schedule and one link):
+
+- A `PUT` of the runbook with type `PowerShell` and `runtimeEnvironment` set to the
+  7.6 environment, then the content upload and a publish, moved it.
+- The schedule and the link were untouched, with their parameters. The schedule
+  then started a job by itself on PowerShell 7.6.9 with `Direction: Up`. The
+  baseline run before the move was on PowerShell 7.2.0.
+- Listing the links of an account gives no name for a link; its id is
+  `properties.jobScheduleId`.
+
+So moving production needs the 7.6 environment in its account, then the same `PUT`,
+upload and publish of the runbook; its schedules and links stay as they are.
+
+Still unconfirmed: that the scaler's own script behaves the same on 7.6 as on 7.2;
+the schedule limit per account and the minimum interval.
+
+- <https://learn.microsoft.com/en-us/azure/automation/automation-runbook-types>
+- <https://learn.microsoft.com/en-us/azure/automation/whats-new>
+- <https://learn.microsoft.com/en-us/azure/automation/automation-runtime-retirement-policy>
+- <https://learn.microsoft.com/en-us/azure/automation/runtime-environment-overview>
+- <https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle>
+- <https://learn.microsoft.com/en-us/rest/api/automation/runtime-environments>
+- <https://learn.microsoft.com/en-us/rest/api/automation/runbook/create-or-update>
+- <https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/azure-subscription-service-limits>
+
 ## Usage and limits
 
 - **Job minutes:** sum of end minus start time of the month's jobs, across every
