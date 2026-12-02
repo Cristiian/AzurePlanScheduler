@@ -166,9 +166,15 @@ A phase is finished when its **Done when** line is true.
 
 ## Phase 5: Setup wizard, first deployment
 
+- [x] Setup service in `Scaler.Core` (no screens yet): `SetupStateReader` reads what
+      exists, `SetupPlanner` makes the change list and blockers, `SetupApplier`
+      writes a confirmed plan, runs the test jobs and creates the schedules
+      (`ArmWriter` is the only way the app writes to Azure Resource Manager)
 - [ ] Wizard: app and Automation account, schedule, review, apply and test
-- [ ] Check permission to assign roles
-- [ ] Preview of every change, with cost notice
+- [x] Check permission to assign roles (Azure's permissions call; a plan whose roles
+      cannot be assigned is blocked with who to ask)
+- [ ] Preview of every change, with cost notice (the change list exists; the screen
+      and the cost text do not)
 - [ ] [Azure] Apply to the second account's test app
 - [ ] [Azure] Test scale up and scale down
 - [ ] [Azure] Enable the schedule

@@ -19,6 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The version 2 example is also what the setup writes: the tests read it back. -->
+    <Content Include="..\..\automation-template\apps.v2.example.json" Link="apps.v2.example.json" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />
     <Using Include="Xunit" />

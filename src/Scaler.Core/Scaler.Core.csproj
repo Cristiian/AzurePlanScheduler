@@ -17,4 +17,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The app publishes this runbook; the file stays in automation-template, where it is tested. -->
+    <EmbeddedResource Include="..\..\automation-template\runbook\Scale-Resources.ps1" LogicalName="Scale-Resources.ps1" />
+  </ItemGroup>
+
 </Project>

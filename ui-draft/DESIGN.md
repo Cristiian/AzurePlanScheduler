@@ -523,6 +523,25 @@ The app keeps no database. Azure holds the real state; locally it stores only th
 list of accounts, the limits, monthly usage totals and the sign-in token cache
 provided by `Azure.Identity`.
 
+## Setup service
+
+`Scaler.Core/Setup` holds what the Setup screen uses, with no UI:
+
+| Part | Does | Writes |
+|---|---|---|
+| `SetupStateReader` | Reads the provider, the account, its variables, runtime environment, runbook, schedules, links and the identity's roles; asks Azure whether the signed-in person may create the account and assign the roles. Stops if anything cannot be read | No |
+| `SetupPlanner` | Turns the choices and that state into the change list (create, update, exists, pending) and the blockers. The same plan is reviewed and applied | No |
+| `SetupConfirmation` | The person's yes to one plan without blockers; the applier takes nothing else | No |
+| `SetupApplier` | Applies the confirmed plan in order and stops at the first failure; starts a test job and reads its result line; creates the schedules and links once both tests pass | Yes, through `ArmWriter` |
+| `ScalerAppsFile` | Reads and writes the `ScalerApps` variable: adds or replaces one plan and keeps everything else | No |
+
+Rules it keeps: a plan belongs to one schedule; every app on the plan is listed; a schedule that
+another runbook already runs is a blocker; a version 1 variable is a blocker (production moves in
+phase 6); `ScalerState` is created once and never rewritten; role assignments have a fixed name per
+identity, scope and role, so repeating the setup creates nothing twice.
+
+The test jobs really scale the plan, so the review says so before the first test.
+
 ## Build order
 
 See [../TODO.md](../TODO.md).
