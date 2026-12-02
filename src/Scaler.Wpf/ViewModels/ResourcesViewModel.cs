@@ -78,6 +78,7 @@ public sealed partial class ResourcesViewModel : PageViewModel
     private readonly AutomationStore _automation;
     private readonly IScheduleSwitch? _schedules;
     private readonly IConfirmService? _confirm;
+    private readonly IAutomationRemover? _remover;
     private string? _switchProblem;
     private readonly INavigator _navigator;
     private bool _rebuilding;
@@ -118,7 +119,8 @@ public sealed partial class ResourcesViewModel : PageViewModel
         AutomationStore automation,
         INavigator navigator,
         IScheduleSwitch? schedules = null,
-        IConfirmService? confirm = null)
+        IConfirmService? confirm = null,
+        IAutomationRemover? remover = null)
         : base("Resources")
     {
         _store = store;
@@ -127,6 +129,7 @@ public sealed partial class ResourcesViewModel : PageViewModel
         _automation = automation;
         _schedules = schedules;
         _confirm = confirm;
+        _remover = remover;
         _navigator = navigator;
         _store.Changed += (_, _) => Rebuild();
         _automation.Changed += (_, _) => Rebuild();
@@ -181,6 +184,49 @@ public sealed partial class ResourcesViewModel : PageViewModel
             // Kept until the next switch or refresh: reading Azure again rebuilds the list.
             _switchProblem = $"The schedule '{name}' could not be switched: "
                 + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
+        }
+
+        await _automation.RefreshAsync();
+        Rebuild();
+    }
+
+    [RelayCommand]
+    private async Task RemoveAutomationAsync(AppRow row)
+    {
+        if (_remover is null || _confirm is null || row is not { Managed: { Version: 2 } plan, ManagedBy: { } account })
+        {
+            return;
+        }
+
+        _switchProblem = null;
+        RemovalPlan removal;
+        try
+        {
+            var subscription = _store.Subscriptions.FirstOrDefault(s => s.Id == row.App.SubscriptionId)
+                ?? account.Reference.Subscription;
+            removal = await Task.Run(() => _remover.PlanAsync(account, plan, subscription));
+        }
+        catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
+        {
+            _switchProblem = $"The automation of {row.App.PlanName} could not be read: "
+                + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
+            Rebuild();
+            return;
+        }
+
+        var lines = string.Join(Environment.NewLine, removal.Steps.Select(s => $"• {s.Title}"));
+        var message = $"This removes {row.App.PlanName} from the automation of {account.Reference.Account.Name}:{Environment.NewLine}{lines}{Environment.NewLine}{Environment.NewLine}"
+            + $"The plan stays on {row.App.Tier} and nothing scales it back down. The Automation account stays, and can be reused."
+            + (removal.LastOnSchedule ? "" : $"{Environment.NewLine}The schedule '{plan.Schedule}' stays: other plans use it.");
+        if (!_confirm.Confirm("Remove the automation?", message))
+        {
+            return;
+        }
+
+        var outcome = await Task.Run(() => _remover.RemoveAsync(removal));
+        if (!outcome.Succeeded)
+        {
+            _switchProblem = $"The automation of {row.App.PlanName} was only partly removed. {outcome.Message}";
         }
 
         await _automation.RefreshAsync();

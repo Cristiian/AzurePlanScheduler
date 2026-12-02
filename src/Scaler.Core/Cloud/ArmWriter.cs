@@ -35,9 +35,10 @@ public sealed class ArmWriter(HttpClient http, ICredentialFactory credentials) :
         ArmWrite write,
         CancellationToken cancellationToken = default)
     {
-        if (write.Method != HttpMethod.Put && write.Method != HttpMethod.Patch && write.Method != HttpMethod.Post)
+        if (write.Method != HttpMethod.Put && write.Method != HttpMethod.Patch && write.Method != HttpMethod.Post
+            && write.Method != HttpMethod.Delete)
         {
-            throw new ArgumentException("Only PUT, PATCH and POST change Azure.", nameof(write));
+            throw new ArgumentException("Only PUT, PATCH, POST and DELETE change Azure.", nameof(write));
         }
 
         if (!write.Path.StartsWith('/') || write.Path.StartsWith("//", StringComparison.Ordinal))

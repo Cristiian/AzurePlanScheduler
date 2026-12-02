@@ -76,6 +76,17 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Remove" Style="{StaticResource RowButton}"
+                                            ToolTip="Take this plan out of the automation. It stays on the tier it has."
+                                            Visibility="{Binding ShowsSwitch, Converter={StaticResource BoolToVisibility}}"
+                                            Command="{Binding DataContext.RemoveAutomationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Account" Binding="{Binding Subscription}" />
                     </DataGrid.Columns>
                 </DataGrid>

@@ -136,6 +136,8 @@ A phase is finished when its **Done when** line is true.
       `Test-Migration` runbooks and one finished schedule with its link. Remove
       them with `test-migration.ps1 -Stage Cleanup -Apply`, and the account with
       `test-runtime.ps1 -Remove -Apply`
+      (It was deleted on 2026-12-02, once phase 5 ended; to try the runtime again,
+      make a new one with `test-runtime.ps1`.)
 - [x] **(you)** Decide whether to move the production runbook off the retired 7.2
       runtime now, as its own change, or with phase 6 (decided 2026-12-01: with
       phase 6; production keeps version 1 until then)
@@ -184,13 +186,21 @@ A phase is finished when its **Done when** line is true.
       another runbook
 - [x] Preview of every change, with cost notice (review step: change list, blockers,
       hours a week on the higher tier)
-- [ ] [Azure] Apply to the second account's test app
-- [ ] [Azure] Test scale up and scale down
-- [ ] [Azure] Enable the schedule
-- [ ] Check the first scheduled runs the next day
-- [ ] **(you)** Decide whether the test app stays scheduled (it adds cost)
+- [x] [Azure] Apply to the second account's test app (2026-12-02, through the wizard:
+      the `fourth-app` test app, a new Automation account, roles, variables, runbook)
+- [x] [Azure] Test scale up and scale down (both passed from the wizard)
+- [x] [Azure] Enable the schedule (created through the wizard; switched off again
+      afterwards, so it has not run on its own yet)
+- [ ] Check the first scheduled runs the next day. Not done: the schedule never ran on
+      its own, and the test automation was removed (below). The first scheduled run
+      of version 2 is now checked when production moves, in phase 6
+- [x] **(you)** Decide whether the test app stays scheduled: no. On 2026-12-02 the
+      automation of both test apps was deleted (both Automation accounts, their four
+      role assignments, and the `second-app` alert and action group). The apps and
+      plans stay on F1
 
-**Done when:** the test app scales on schedule, set up only through the app.
+**Done when:** the test app scales on schedule, set up only through the app. (Set up
+only through the app: yes. Scaling on schedule: not seen; see above.)
 
 ## Phase 6: Manage from the app
 
@@ -209,7 +219,13 @@ A phase is finished when its **Done when** line is true.
 - [ ] Manual scale up and down, restart and stop
 - [ ] Plan and App Service settings, showing old and new values before saving
 - [ ] Backup alerts: edit, enable or disable, test
-- [ ] Remove a resource: delete the roles the app granted
+- [ ] Remove a resource: delete the roles the app granted (a **Remove** button on the
+      Resources row of a version 2 plan does it: the plan leaves `ScalerApps`, the roles
+      the app granted are deleted, and the schedule goes with its last plan. The
+      Automation account and the plan's tier stay. Not yet run by the app against
+      Azure; the same steps were done by hand on 2026-12-02. Still to do: the
+      `ScalerState` entry of the plan is left in place, and the account is never
+      deleted by the app)
 - [ ] [Azure] Move the production account: new runbook and variable, new schedules,
       remove the old two
 - [ ] Check that only one set of schedules runs

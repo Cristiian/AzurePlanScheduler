@@ -391,10 +391,24 @@ public sealed class ArmWriterTests
         Assert.Null(await Writer(http).SendAsync(Sample.First, new ArmWrite(HttpMethod.Post, "/things/x/publish")));
     }
 
+    [Fact]
+    public async Task A_delete_is_sent_with_the_token_and_no_body()
+    {
+        var http = new FakeHttp((_, _) => (HttpStatusCode.OK, ""));
+
+        await Writer(http).SendAsync(Sample.First, new ArmWrite(HttpMethod.Delete, "/things/x?api-version=1"));
+
+        var request = Assert.Single(http.Requests);
+        Assert.Equal(HttpMethod.Delete, request.Method);
+        Assert.Equal("token-1", request.Token);
+        Assert.Null(request.Body);
+    }
+
     [Theory]
     [InlineData("GET")]
-    [InlineData("DELETE")]
-    public async Task Only_put_patch_and_post_can_be_sent(string method)
+    [InlineData("HEAD")]
+    [InlineData("OPTIONS")]
+    public async Task Only_put_patch_post_and_delete_can_be_sent(string method)
     {
         var http = new FakeHttp((_, _) => (HttpStatusCode.OK, "{}"));
 

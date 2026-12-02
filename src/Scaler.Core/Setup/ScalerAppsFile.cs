@@ -182,6 +182,29 @@ public sealed class ScalerAppsFile
         return new ScalerAppsFile(ScalerAppsKind.Version2, "", copy);
     }
 
+    /// <summary>A copy without the plan; everything else, including unknown types, stays.</summary>
+    public ScalerAppsFile Without(string key)
+    {
+        if (!IsUsable)
+        {
+            throw new InvalidOperationException(Problem);
+        }
+
+        var copy = (JsonObject)JsonNode.Parse(root.ToJsonString())!;
+        copy["Version"] = 2;
+        var resources = copy["Resources"] as JsonArray ?? [];
+        copy["Resources"] = resources;
+        for (var i = resources.Count - 1; i >= 0; i--)
+        {
+            if (resources[i] is JsonObject o && Text(o, "Type") == PlanEntry.Type && ReadPlan(o).Key == key.ToLowerInvariant())
+            {
+                resources.RemoveAt(i);
+            }
+        }
+
+        return new ScalerAppsFile(ScalerAppsKind.Version2, "", copy);
+    }
+
     public string ToJson() => root.ToJsonString();
 
     private static ScalerAppsFile Unusable(ScalerAppsKind kind, string problem) => new(kind, problem, NewRoot());

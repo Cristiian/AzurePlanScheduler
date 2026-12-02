@@ -139,7 +139,8 @@ public sealed class ResourceDetailsReader(IArmRest arm, ILogger<ResourceDetailsR
         item.Text("properties", "principalId"),
         item.Text("properties", "principalType"),
         item.Text("properties", "roleDefinitionId"),
-        item.Text("properties", "scope"));
+        item.Text("properties", "scope"),
+        item.Text("id"));
 
     private async Task<T?> TryAsync<T>(List<string> problems, string what, Func<Task<T>> read)
     {

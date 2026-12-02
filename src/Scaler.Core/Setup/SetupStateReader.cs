@@ -198,7 +198,8 @@ public sealed class SetupStateReader(IArmRest arm, IAutomationReader automation)
                     i.Text("properties", "principalId"),
                     i.Text("properties", "principalType"),
                     i.Text("properties", "roleDefinitionId"),
-                    i.Text("properties", "scope")))
+                    i.Text("properties", "scope"),
+                    i.Text("id")))
                 .Where(a => string.Equals(a.PrincipalId, principal, StringComparison.OrdinalIgnoreCase)));
         }
 

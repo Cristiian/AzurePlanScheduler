@@ -1,6 +1,7 @@
 namespace Scaler.Core.Cloud;
 
-public sealed record RoleAssignmentInfo(string PrincipalId, string PrincipalType, string RoleId, string Scope);
+/// <param name="Id">The assignment's own ID, which is what deleting it needs; empty when not read.</param>
+public sealed record RoleAssignmentInfo(string PrincipalId, string PrincipalType, string RoleId, string Scope, string Id = "");
 
 /// <summary>Which role assignments let an identity change a resource.</summary>
 public static class RoleRules
