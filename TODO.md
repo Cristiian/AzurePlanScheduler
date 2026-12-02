@@ -136,8 +136,9 @@ A phase is finished when its **Done when** line is true.
       `Test-Migration` runbooks and one finished schedule with its link. Remove
       them with `test-migration.ps1 -Stage Cleanup -Apply`, and the account with
       `test-runtime.ps1 -Remove -Apply`
-- [ ] **(you)** Decide whether to move the production runbook off the retired 7.2
-      runtime now, as its own change, or with phase 6
+- [x] **(you)** Decide whether to move the production runbook off the retired 7.2
+      runtime now, as its own change, or with phase 6 (decided 2026-12-01: with
+      phase 6; production keeps version 1 until then)
 - [x] Define the `ScalerApps` format: `Schedule`, resource type, per-resource
       settings (`DESIGN.md`, `automation-template/apps.v2.example.json`;
       reviewed 2026-12-01: other-tier option per resource, version 1 not read)
