@@ -63,6 +63,16 @@ A phase is finished when its **Done when** line is true.
 - [ ] **(you)** Add an account with the app's button (`az login` without a
       console). Sign-in ran from the app; the account had no subscription and the
       CLI's message was shown. An account with one is still to be tried
+- [ ] **(you)** Later test: take a test account out of the CLI and add it back
+      with the button
+      1. Note the default: `az account show --query "{name:name,user:user.name}"`
+      2. `az logout --username you@example.com` (an account that is not the
+         default and has a subscription)
+      3. Open **Sign-in method**: a tenant with a registration is still read, and
+         its CLI tab asks for `az login`; one without a registration is gone
+      4. **Add an account** and sign in as that account: the message names its
+         subscription as added, and its card is back with the CLI available
+      5. The default of step 1 has not changed
 - [ ] **(you)** [Azure] Give the second tenant its own registration and sign in
 - [ ] Try a single-tenant registration with a personal account; use that setting
       if it works
@@ -87,9 +97,17 @@ A phase is finished when its **Done when** line is true.
 - [x] Server detail: engine and state (no real server to try it on)
 - [x] Read schedules, schedule links, runbooks and alerts
 - [x] Access checks, other service principals with roles, and Free F1 blockers
-- [ ] Show secret expiry dates, as `verify.ps1` does
+- [x] Show secret expiry dates, as `verify.ps1` does (app screen, for other
+      service principals with a role on the app or plan; matched on the live
+      account)
 - [x] Run history
 - [x] Usage: job minutes per hosting subscription, all result pages, monthly totals
+- [x] Compare with `verify.ps1` on the live account: resources, plan, app,
+      Automation identity, runbook, schedules, links, 14 latest jobs, alert
+      recipients, database and secret end date matched
+- [ ] **(you)** Decide whether the app should also show what only `verify.ps1`
+      lists: who changed the plan or app (activity log), Automation variables and
+      source control, the alert's timing and action group name, secret start dates
 
 **Done when:** the app's results match `verify.ps1` on the live account.
 

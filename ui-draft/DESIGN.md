@@ -149,6 +149,17 @@ Either way, the user's Azure roles decide what works:
 Without permission to assign roles, the app shows the commands for an
 administrator to run once, checks the result and continues.
 
+An app's screen names the other service principals that hold a role on the app or
+its plan, with the name and end date of each client secret and certificate; ended
+ones and those ending within 30 days are marked. Values are never read. This comes
+from Microsoft Graph with the Azure CLI session of the tenant, because the app's
+own registration asks only for Azure. A registration in another tenant is
+reported as not visible. Managed identities are named only.
+
+- <https://learn.microsoft.com/en-us/graph/api/serviceprincipal-get>
+- <https://learn.microsoft.com/en-us/graph/api/application-get>
+- <https://learn.microsoft.com/en-us/graph/api/resources/passwordcredential>
+
 - <https://learn.microsoft.com/en-us/dotnet/api/azure.identity.azureclicredentialoptions>
 - <https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged>
 

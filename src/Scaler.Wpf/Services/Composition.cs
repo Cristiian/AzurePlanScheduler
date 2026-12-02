@@ -51,6 +51,10 @@ public static class Composition
         services.AddSingleton<IResourceReader, AzureResourceReader>();
         services.AddSingleton<IAutomationReader, AutomationReader>();
         services.AddSingleton<IResourceDetailsReader, ResourceDetailsReader>();
+        services.AddSingleton<IDirectoryReader>(provider => new DirectoryReader(
+            provider.GetRequiredService<HttpClient>(),
+            CredentialFactory.Cli,
+            provider.GetRequiredService<ILogger<DirectoryReader>>()));
         services.AddSingleton<InventoryStore>();
         services.AddSingleton<AutomationStore>();
         services.AddSingleton<IDetailPages, DetailPages>();

@@ -11,6 +11,9 @@ public static class Format
     public static string Time(DateTimeOffset? time) =>
         time?.ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture) ?? "None";
 
+    /// <summary>A day with its year, as the date is where it is written (UTC for Azure).</summary>
+    public static string Date(DateTimeOffset date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
     public static string Clock(TimeSpan? time) =>
         time?.ToString(@"hh\:mm", CultureInfo.InvariantCulture) ?? Unknown;
 

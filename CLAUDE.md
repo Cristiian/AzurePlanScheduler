@@ -103,6 +103,8 @@ The publish and start-up check used for releases are in `docs/RELEASE.md`.
   list says "sign-in needed" right after signing in.
 - `ArmRest` only reads, and sends the token only to `management.azure.com`. Keep
   writes in separate, confirmed services.
+- `DirectoryReader` only reads Microsoft Graph, always with the Azure CLI session:
+  a tenant's own registration has permission for Azure alone.
 - Job minutes are totalled per UTC month, so an evening run can fall in the next.
 - A registration that accepts personal accounts needs
   `requestedAccessTokenVersion` 2.

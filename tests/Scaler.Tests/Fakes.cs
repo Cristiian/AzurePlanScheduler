@@ -105,6 +105,26 @@ internal sealed class FakeDetailsReader : IResourceDetailsReader
         CancellationToken cancellationToken = default) => Task.FromResult(Database);
 }
 
+internal sealed class FakeDirectory : IDirectoryReader
+{
+    public List<string> Read { get; } = [];
+
+    public Func<string, PrincipalInfo> Answer { get; init; } = id => new PrincipalInfo(id, id, false, []);
+
+    public Task<PrincipalInfo> ReadPrincipalAsync(
+        SubscriptionInfo subscription,
+        string principalId,
+        CancellationToken cancellationToken = default)
+    {
+        lock (Read)
+        {
+            Read.Add(principalId);
+        }
+
+        return Task.FromResult(Answer(principalId));
+    }
+}
+
 /// <summary>Answers Azure requests from a table of paths; the query is ignored.</summary>
 internal sealed class FakeArm : IArmRest
 {

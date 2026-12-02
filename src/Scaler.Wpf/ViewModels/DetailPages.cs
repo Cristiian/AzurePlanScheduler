@@ -54,11 +54,15 @@ public interface IDetailPages
 /// <summary>Builds the screen of each kind of resource.</summary>
 public sealed class DetailPages(
     IResourceDetailsReader reader,
+    IDirectoryReader directory,
     InventoryStore inventory,
     AutomationStore automation,
+    TimeProvider clock,
     ILogger<DetailPages> log) : IDetailPages
 {
     private const int RunsShown = 8;
+
+    private static readonly TimeSpan EndsSoon = TimeSpan.FromDays(30);
 
     public DetailViewModel ForApp(AppServiceInfo app) => new(app.Name, () => AppAsync(app));
 
@@ -85,6 +89,12 @@ public sealed class DetailPages(
             .ToList();
         var forPlan = Able(inTenant, details.PlanRoles, details.PlanId, RoleRules.WebPlanContributor);
         var forSite = Able(inTenant, details.SiteRoles, details.SiteId, RoleRules.WebsiteContributor);
+
+        // Who else holds a role here, and when what they sign in with ends.
+        var others = accountsKnown ? Others(details, inTenant) : null;
+        var principals = others is null
+            ? []
+            : await Task.Run(() => Task.WhenAll(others.Select(id => directory.ReadPrincipalAsync(subscription, id))));
 
         var sections = new List<DetailSection>
         {
@@ -118,7 +128,7 @@ public sealed class DetailPages(
                     [
                         Access("An Automation identity can change the plan", inTenant, forPlan, details.PlanRoles),
                         Access("An Automation identity can change the app", inTenant, forSite, details.SiteRoles),
-                        Others(details, inTenant),
+                        OthersCheck(others, principals),
                     ]
                     : [new("Access of the Automation identities",
                         "The accounts are still being read. Refresh in a moment.", CheckState.Info)],
@@ -131,6 +141,17 @@ public sealed class DetailPages(
                     c.Blocks switch { false => CheckState.Ok, true => CheckState.Attention, null => CheckState.Info }))],
                 "These conditions still have to be confirmed against Azure."),
         };
+
+        if (principals.Length > 0)
+        {
+            sections.Insert(
+                sections.FindIndex(s => s.Title == "Access") + 1,
+                new DetailSection(
+                    "Secrets of other service principals",
+                    [],
+                    [.. principals.SelectMany(SecretChecks)],
+                    "Read with your Azure CLI session. Only names and end dates are read, never a value."));
+        }
 
         sections.AddRange(forPlan.Union(forSite).Select(Runs));
         return new SectionResult(sections, [.. details.Problems, .. inTenant.SelectMany(a => a.Problems)]);
@@ -167,23 +188,69 @@ public sealed class DetailPages(
             CheckState.Attention);
     }
 
-    private static Check Others(AppDetails details, IEnumerable<AutomationDetails> accounts)
+    // Null when the roles could not be read.
+    private static List<string>? Others(AppDetails details, IEnumerable<AutomationDetails> accounts)
     {
-        const string Title = "Other service principals with a role on the app or plan";
         if (details.SiteRoles is null || details.PlanRoles is null)
         {
-            return new Check(Title, Format.Unknown, CheckState.Info);
+            return null;
         }
 
         var known = accounts.Select(a => a.PrincipalId).OfType<string>().ToList();
-        var others = RoleRules.OtherServicePrincipals(details.SiteRoles, details.SiteId, known)
+        return RoleRules.OtherServicePrincipals(details.SiteRoles, details.SiteId, known)
             .Union(RoleRules.OtherServicePrincipals(details.PlanRoles, details.PlanId, known),
                 StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
 
-        return others.Count == 0
-            ? new Check(Title, "None", CheckState.Ok)
-            : new Check(Title, $"Review: {string.Join(", ", others)}", CheckState.Attention);
+    private static Check OthersCheck(IReadOnlyCollection<string>? others, IEnumerable<PrincipalInfo> principals)
+    {
+        const string Title = "Other service principals with a role on the app or plan";
+        return others switch
+        {
+            null => new Check(Title, Format.Unknown, CheckState.Info),
+            { Count: 0 } => new Check(Title, "None", CheckState.Ok),
+            _ => new Check(
+                Title,
+                $"Review: {string.Join(", ", principals.Select(p => p.Name is { Length: > 0 } name ? name : p.Id))}",
+                CheckState.Attention),
+        };
+    }
+
+    private IEnumerable<Check> SecretChecks(PrincipalInfo principal)
+    {
+        var name = principal.Name is { Length: > 0 } known ? known : principal.Id;
+        if (principal.ManagedIdentity)
+        {
+            yield return new Check(name, "Managed identity: Azure handles its credentials", CheckState.Ok);
+            yield break;
+        }
+
+        var now = clock.GetUtcNow();
+        foreach (var credential in principal.Credentials)
+        {
+            var title = credential.Name.Length > 0
+                ? $"{name} · {credential.Kind.ToLowerInvariant()} \"{credential.Name}\""
+                : $"{name} · {credential.Kind.ToLowerInvariant()}";
+            yield return credential.Ends switch
+            {
+                null => new Check(title, "No end date", CheckState.Info),
+                { } ends when ends <= now => new Check(title, $"Ended {Format.Date(ends)}", CheckState.Attention),
+                { } ends => new Check(
+                    title,
+                    $"Ends {Format.Date(ends)}",
+                    ends - now <= EndsSoon ? CheckState.Attention : CheckState.Info),
+            };
+        }
+
+        if (principal.Problem is { } problem)
+        {
+            yield return new Check(name, problem, CheckState.Info);
+        }
+        else if (principal.Credentials.Count == 0)
+        {
+            yield return new Check(name, "No secrets or certificates", CheckState.Ok);
+        }
     }
 
     private static DetailSection Runs(AutomationDetails account)
