@@ -26,7 +26,8 @@ public sealed record SetupRequest(
     ScheduleRequest Schedule,
     TierEntry Up,
     TierEntry Down,
-    string OtherTier = "Skip")
+    string OtherTier = "Skip",
+    bool MovesSchedule = false)
 {
     public string PlanId =>
         $"/subscriptions/{SubscriptionId}/resourceGroups/{ResourceGroup}/providers/Microsoft.Web/serverfarms/{Plan}";
@@ -62,6 +63,9 @@ public enum ChangeKind
     Runbook,
     Schedule,
     ScheduleLink,
+
+    /// <summary>The schedule a plan leaves is switched off when no other plan is on it.</summary>
+    ScheduleOff,
 }
 
 public enum ChangeState
@@ -140,10 +144,14 @@ public static class SetupPlanner
         {
             blockers.Add(apps.Problem);
         }
-        else if (existing is not null && !string.Equals(existing.Schedule, request.Schedule.Name, StringComparison.OrdinalIgnoreCase))
+        else if (existing is not null && !string.Equals(existing.Schedule, request.Schedule.Name, StringComparison.OrdinalIgnoreCase)
+                 && !request.MovesSchedule)
         {
             blockers.Add($"The plan is already on the schedule '{existing.Schedule}'. A plan follows one schedule: move it from there.");
         }
+
+        var moving = existing is not null && request.MovesSchedule
+            && !string.Equals(existing.Schedule, request.Schedule.Name, StringComparison.OrdinalIgnoreCase);
 
         var appsJson = apps.IsUsable ? apps.With(entry).ToJson() : "";
 
@@ -166,7 +174,8 @@ public static class SetupPlanner
             existing is null && state.ScalerAppsText is null or "" ? ChangeState.Create
             : appsJson == state.ScalerAppsText ? ChangeState.Exists
             : ChangeState.Update,
-            existing is null ? "This plan is added to the list" : "This plan's entry is replaced"));
+            moving ? $"This plan moves from the schedule '{existing!.Schedule}' to '{request.Schedule.Name}'"
+            : existing is null ? "This plan is added to the list" : "This plan's entry is replaced"));
         changes.Add(new(
             ChangeKind.StateVariable,
             "ScalerState",
@@ -184,6 +193,24 @@ public static class SetupPlanner
             "Published from the one that ships with the app"));
 
         AddSchedule(request, state, changes, blockers);
+
+        // The runbook fails a job for a schedule with no plan, so one that loses its last plan is switched off.
+        if (moving && apps.IsUsable)
+        {
+            var old = existing!.Schedule;
+            var left = apps.Plans.Count(p => p.Key != existing.Key && p.Schedule.Equals(old, StringComparison.OrdinalIgnoreCase));
+            var running = state.Schedules.Any(s =>
+                s.Enabled && (s.Name.Equals($"{old}-up", StringComparison.OrdinalIgnoreCase) || s.Name.Equals($"{old}-down", StringComparison.OrdinalIgnoreCase)));
+            if (left == 0 && running)
+            {
+                changes.Add(new(
+                    ChangeKind.ScheduleOff,
+                    $"Switch off the schedule {old}",
+                    ChangeState.Update,
+                    "No plan is left on it: its runs would fail",
+                    old));
+            }
+        }
 
         return new SetupPlan(request, changes, blockers, appsJson);
     }
@@ -263,6 +290,11 @@ public static class SetupPlanner
         var name = request.Schedule.Name;
         var pair = new[] { $"{name}-up", $"{name}-down" };
         var present = pair.Where(p => state.Schedules.Any(s => string.Equals(s.Name, p, StringComparison.OrdinalIgnoreCase))).ToList();
+
+        if (request.Schedule.IsNew && present.Count > 0)
+        {
+            blockers.Add($"The account already has {string.Join(" and ", present)}. Pick '{name}' as an existing schedule, or use another name.");
+        }
 
         if (!request.Schedule.IsNew && present.Count < 2)
         {

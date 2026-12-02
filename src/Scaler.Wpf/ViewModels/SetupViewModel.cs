@@ -52,6 +52,7 @@ public sealed partial class ChangeRow(SetupChange change) : ObservableObject
         ChangeKind.RuntimeEnvironment => $"Runtime {Change.Target}",
         ChangeKind.Runbook => $"Runbook {Change.Target}",
         ChangeKind.Schedule => $"Schedule {Change.Target}",
+        ChangeKind.ScheduleOff => Change.Target,
         _ => $"Link {Change.Target}",
     };
 
@@ -207,8 +208,29 @@ public sealed partial class SetupViewModel : PageViewModel
     /// <summary>False when reconfiguring: the account that runs the plan is the one to use.</summary>
     public bool CanChooseAccount => _managed is null;
 
-    /// <summary>False when reconfiguring: changing a schedule's days and times is a later step.</summary>
-    public bool CanChooseSchedule => _managed is null;
+    /// <summary>The schedule can be changed when reconfiguring: that moves the plan to another schedule.</summary>
+    public bool CanChooseSchedule => true;
+
+    /// <summary>When reconfiguring: the schedule the plan is on now, or empty.</summary>
+    private string CurrentSchedule => _managed?.Plan.Entry?.Schedule ?? "";
+
+    /// <summary>True when the chosen schedule is not the one the plan is on.</summary>
+    public bool IsMoving
+    {
+        get
+        {
+            var name = UsesNewSchedule ? ScheduleName.Trim() : SelectedExisting?.Name ?? "";
+            return CurrentSchedule.Length > 0 && name.Length > 0
+                && !name.Equals(CurrentSchedule, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    public string MoveNote => IsMoving
+        ? $"This moves the plan from the schedule '{CurrentSchedule}' to '{(UsesNewSchedule ? ScheduleName.Trim() : SelectedExisting?.Name)}'. "
+          + "It follows the new schedule's days and times. If nothing else uses the old one, it is switched off."
+        : "";
+
+    public bool HasMoveNote => IsMoving;
 
     public bool IsReconfiguring => _managed is not null;
 
@@ -369,7 +391,7 @@ public sealed partial class SetupViewModel : PageViewModel
     // ---- step 2
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesExisting))]
+    [NotifyPropertyChangedFor(nameof(UsesExisting), nameof(IsMoving), nameof(MoveNote), nameof(HasMoveNote))]
     private bool _usesNewSchedule = true;
 
     public bool UsesExisting
@@ -385,9 +407,11 @@ public sealed partial class SetupViewModel : PageViewModel
     private IReadOnlyList<ScheduleOption> _existingSchedules = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMoving), nameof(MoveNote), nameof(HasMoveNote))]
     private ScheduleOption? _selectedExisting;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMoving), nameof(MoveNote), nameof(HasMoveNote))]
     private string _scheduleName;
 
     /// <summary>True when reconfiguring a plan whose schedule is only named in the list: the name stays.</summary>
@@ -854,7 +878,8 @@ public sealed partial class SetupViewModel : PageViewModel
             schedule,
             new TierEntry(SelectedUp.Sku, SelectedUp.Tier, int.Parse(Instances, CultureInfo.InvariantCulture)),
             new TierEntry(SelectedDown.Sku, SelectedDown.Tier),
-            SelectedOther.Value);
+            SelectedOther.Value,
+            IsMoving);
     }
 
     // ---- moving between steps

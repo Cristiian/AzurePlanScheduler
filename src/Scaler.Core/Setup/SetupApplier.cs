@@ -154,6 +154,23 @@ public sealed class SetupApplier(
                     case ChangeKind.Runbook:
                         await PublishRunbookAsync(automationSubscription, accountId, location, cancellationToken).ConfigureAwait(false);
                         break;
+                    case ChangeKind.ScheduleOff:
+                        foreach (var part in new[] { $"{change.Reference}-up", $"{change.Reference}-down" })
+                        {
+                            try
+                            {
+                                await writer.SendAsync(
+                                    automationSubscription,
+                                    new ArmWrite(HttpMethod.Patch, $"{accountId}/schedules/{Uri.EscapeDataString(part)}?{Api}", "{\"properties\":{\"isEnabled\":false}}"),
+                                    cancellationToken).ConfigureAwait(false);
+                            }
+                            catch (ArmRequestException error) when (error.Status == 404)
+                            {
+                                // Not there: nothing to switch off.
+                            }
+                        }
+
+                        break;
                     default:
                         throw new InvalidOperationException($"{change.Kind} is not a step before the tests.");
                 }

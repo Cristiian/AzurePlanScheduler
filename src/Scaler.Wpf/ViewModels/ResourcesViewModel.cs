@@ -26,15 +26,22 @@ public sealed record AppRow(
     public string AutomationText => Managed switch
     {
         null => "Not automated",
-        { Version: 2 } plan => Schedule switch
+        { Version: 2 } plan => (Schedule switch
         {
             ScheduleState.On => $"Schedule {plan.Schedule}: on",
             ScheduleState.Off => $"Schedule {plan.Schedule}: off",
             ScheduleState.Incomplete => $"Schedule {plan.Schedule}: incomplete",
             _ => $"Schedule {plan.Schedule}: not created",
-        },
+        }) + (NotInList ? " (this app is not in the list)" : ""),
         _ => "Runbook version 1",
     };
+
+    /// <summary>
+    /// True for an app that joined a plan after it was set up: the runbook skips the plan until
+    /// every app on it is in the list. Reconfigure adds it.
+    /// </summary>
+    public bool NotInList => Managed is { Version: 2, Entry: { } entry }
+        && !entry.Sites.Any(s => s.Name.Equals(App.Name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Only a version 2 plan has a schedule the app can switch.</summary>
     public bool ShowsSwitch => Managed is { Version: 2 };

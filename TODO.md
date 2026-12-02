@@ -204,7 +204,10 @@ only through the app: yes. Scaling on schedule: not seen; see above.)
 
 ## Phase 6: Manage from the app
 
-- [ ] Schedules: create, edit, enable, delete, add and move resources (a **New schedule**
+- [ ] Schedules: create, edit, enable, delete, add and move resources (moving a plan to
+      another schedule is Reconfigure with another schedule chosen: the old one is switched
+      off when it is left with no plan; adding a plan is Set up with an existing schedule;
+      deleting a schedule is still to do; a **New schedule**
       button on the Schedules page creates `name-up` and `name-down` in an account that has
       the runbook, switched off, and a schedule with no plan cannot be switched on; the Schedules
       page has an Edit button on a complete version 2 schedule: days, times, time zone,
@@ -216,7 +219,10 @@ only through the app: yes. Scaling on schedule: not seen; see above.)
       schedule works and keeps its link (tried 2026-12-02 on a disabled test
       schedule, 07:00 to 07:30 and back); changing the days, the time zone and an
       enabled schedule were not tried
-- [ ] Block different schedules for apps on the same plan
+- [x] Block different schedules for apps on the same plan (a plan has one entry with every
+      app on it; the setup refuses a plan on another schedule unless it is a move, lists
+      every app on the plan, and the runbook refuses a plan twice and skips a plan with an
+      app that is not listed; Resources flags an app that joined the plan later)
 - [ ] Schedule and alert limits per Automation account
 - [ ] Manual scale up and down, restart and stop
 - [ ] Plan and App Service settings, showing old and new values before saving

@@ -300,12 +300,13 @@ public sealed class SetupPlannerTests
         var mine = new ScheduleLink("l1", "weekday-up", SetupPlanner.RunbookName, new Dictionary<string, string>());
         var production = new ScheduleLink("l2", "weekday-down", "Scale-AppServicePlan", new Dictionary<string, string>());
 
-        var linked = SetupPlanner.Build(Request(), Ready() with { Schedules = schedules, Links = [mine] });
+        var existingSchedule = Request(r => r with { Schedule = r.Schedule with { IsNew = false } });
+        var linked = SetupPlanner.Build(existingSchedule, Ready() with { Schedules = schedules, Links = [mine] });
         Assert.True(linked.CanApply);
         Assert.Equal(ChangeState.Exists, State(linked, ChangeKind.ScheduleLink, "weekday-up"));
         Assert.Equal(ChangeState.Pending, State(linked, ChangeKind.ScheduleLink, "weekday-down"));
 
-        var clash = SetupPlanner.Build(Request(), Ready() with { Schedules = schedules, Links = [production] });
+        var clash = SetupPlanner.Build(existingSchedule, Ready() with { Schedules = schedules, Links = [production] });
         Assert.False(clash.CanApply);
         Assert.Contains("Scale-AppServicePlan", Assert.Single(clash.Blockers));
     }

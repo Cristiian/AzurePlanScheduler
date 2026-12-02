@@ -223,13 +223,14 @@ public sealed class ManagedPlanTests
     }
 
     [Fact]
-    public async Task Reconfiguring_starts_from_what_the_plan_has_and_locks_the_account_and_the_schedule()
+    public async Task Reconfiguring_starts_from_what_the_plan_has_and_locks_the_account_but_not_the_schedule()
     {
         var model = await Reconfigure();
 
         Assert.StartsWith("Reconfigure", model.Title);
         Assert.False(model.CanChooseAccount);
-        Assert.False(model.CanChooseSchedule);
+        Assert.True(model.CanChooseSchedule);
+        Assert.False(model.IsMoving);
         Assert.Single(model.Accounts);
         Assert.Equal("office", model.SelectedExisting!.Name);
         Assert.True(model.UsesExisting);

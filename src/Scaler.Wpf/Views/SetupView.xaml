@@ -126,6 +126,10 @@
                     </StackPanel>
 
                     <Border Style="{StaticResource Notice}" Margin="0,12,0,0"
+                            Visibility="{Binding HasMoveNote, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding MoveNote}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border Style="{StaticResource Notice}" Margin="0,12,0,0"
                             Visibility="{Binding HasScheduleNote, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding ScheduleNote}" TextWrapping="Wrap" />
                     </Border>
