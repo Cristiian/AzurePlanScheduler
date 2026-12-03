@@ -21,9 +21,13 @@ public sealed record AppRow(
     string Subscription,
     ManagedPlan? Managed = null,
     AutomationDetails? ManagedBy = null,
-    ScheduleState Schedule = ScheduleState.NotCreated)
+    ScheduleState Schedule = ScheduleState.NotCreated,
+    string? ListedBy = null)
 {
-    public string AutomationText => Managed switch
+    /// <summary>True when more than one account lists the plan: two schedulers could act on it.</summary>
+    public bool Conflict => ListedBy is not null;
+
+    public string AutomationText => Conflict ? $"Listed by {ListedBy}: only one account may schedule it" : Managed switch
     {
         null => "Not automated",
         { Version: 2 } plan => (Schedule switch
@@ -44,7 +48,10 @@ public sealed record AppRow(
         && !entry.Sites.Any(s => s.Name.Equals(App.Name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Only a version 2 plan has a schedule the app can switch.</summary>
-    public bool ShowsSwitch => Managed is { Version: 2 };
+    public bool ShowsSwitch => !Conflict && Managed is { Version: 2 };
+
+    /// <summary>Remove stays when two accounts list the plan: it is how that is put right.</summary>
+    public bool ShowsRemove => Managed is { Version: 2 };
 
     public string SwitchText => Schedule == ScheduleState.On ? "Disable" : "Enable";
 
@@ -60,9 +67,11 @@ public sealed record AppRow(
     public string SetupText => Managed is { Version: 2 } ? "Reconfigure" : "Set up";
 
     /// <summary>Version 1 is replaced when production moves to version 2, not edited here.</summary>
-    public bool CanSetUp => Managed is not { Version: 1 };
+    public bool CanSetUp => !Conflict && Managed is not { Version: 1 };
 
-    public string SetupHint => Managed is { Version: 1 }
+    public string SetupHint => Conflict
+        ? "More than one account lists this plan. Remove it from all but one first."
+        : Managed is { Version: 1 }
         ? "This plan runs on runbook version 1. It moves to the app in a later step."
         : Managed is null ? "Put this app on a schedule" : "Change the tiers or the way another tier is treated";
 }
@@ -172,7 +181,7 @@ public sealed partial class ResourcesViewModel : PageViewModel
     [RelayCommand]
     private async Task SwitchScheduleAsync(AppRow row)
     {
-        if (IsWorking || _schedules is null || _confirm is null || row is not { Managed: { Version: 2 } plan, ManagedBy: { } account })
+        if (IsWorking || _schedules is null || _confirm is null || row is not { Conflict: false, Managed: { Version: 2 } plan, ManagedBy: { } account })
         {
             return;
         }
@@ -364,16 +373,20 @@ public sealed partial class ResourcesViewModel : PageViewModel
     // Which account lists the plan of an app, if any: that is what makes it automated.
     private AppRow RowFor(AppServiceInfo app, string account)
     {
-        var key = AppServices.PlanKey(app);
-        foreach (var automation in _automation.Accounts)
+        var listings = PlanListings.Of(_automation.Accounts, AppServices.PlanKey(app));
+        if (listings.Count == 0)
         {
-            if (automation.Managed.FirstOrDefault(m => m.Key == key) is { } plan)
-            {
-                return new AppRow(app, account, plan, automation, plan.Version == 2 ? ScheduleStates.Of(automation, plan.Schedule) : ScheduleState.NotCreated);
-            }
+            return new AppRow(app, account);
         }
 
-        return new AppRow(app, account);
+        var (automation, plan) = listings[0];
+        return new AppRow(
+            app,
+            account,
+            plan,
+            automation,
+            plan.Version == 2 ? ScheduleStates.Of(automation, plan.Schedule) : ScheduleState.NotCreated,
+            listings.Count > 1 ? PlanListings.Names(listings) : null);
     }
 
     // Free and Shared plans are what a schedule scales down to; anything else keeps costing more.

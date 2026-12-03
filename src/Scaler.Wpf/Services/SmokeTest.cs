@@ -87,7 +87,8 @@ public static class SmokeTest
                 ],
                 "Note"),
         ],
-        ["Sample problem"])));
+        ["Sample problem"],
+        [new PageAction("Sample action", "Sample?", "Sample.", "Working…", () => Task.FromResult<string?>(null))])));
 
     // The setup reads the app when it is shown, so it gets a reader that never calls Azure.
     private static SetupViewModel SampleSetup(IServiceProvider services)

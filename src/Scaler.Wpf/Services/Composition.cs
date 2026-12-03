@@ -66,6 +66,8 @@ public static class Composition
         services.AddSingleton<ISetupStateReader, SetupStateReader>();
         services.AddSingleton<IPlaceReader, PlaceReader>();
         services.AddSingleton<IScheduleSwitch, ScheduleSwitch>();
+        services.AddSingleton<IAppOperator>(provider => new AppOperator(
+            provider.GetRequiredService<IArmRest>(), provider.GetRequiredService<IArmWriter>()));
         services.AddSingleton<IScheduleDeleter>(provider => new ScheduleDeleter(provider.GetRequiredService<IArmWriter>()));
         services.AddSingleton<IScheduleCreator>(provider => new ScheduleCreator(provider.GetRequiredService<IArmWriter>()));
         services.AddSingleton<IAutomationRemover, AutomationRemover>();

@@ -31,6 +31,18 @@ public sealed record DetailSection(
     public bool HasSecondCommand => SecondCommand is not null;
 }
 
+/// <summary>A button of a screen that changes Azure, with what it asks before and says meanwhile.</summary>
+/// <param name="Run">Does it; returns why it could not, or null.</param>
+/// <param name="Enabled">False when it would change nothing; <paramref name="Hint"/> then says why.</param>
+public sealed record PageAction(
+    string Text,
+    string Title,
+    string Message,
+    string Working,
+    Func<Task<string?>> Run,
+    string? Hint = null,
+    bool Enabled = true);
+
 /// <summary>A screen made of cards that are read from Azure.</summary>
 public abstract partial class SectionsPageViewModel(string title) : PageViewModel(title)
 {
@@ -58,6 +70,50 @@ public abstract partial class SectionsPageViewModel(string title) : PageViewMode
     private string _workingText = "";
 
     public bool IsIdle => !IsWorking;
+
+    [ObservableProperty]
+    private IReadOnlyList<PageAction> _actions = [];
+
+    /// <summary>What asks before an action runs; a screen without it runs none.</summary>
+    protected Services.IConfirmService? Asks { get; set; }
+
+    [RelayCommand]
+    private async Task RunActionAsync(PageAction action)
+    {
+        if (IsWorking || !action.Enabled || Asks is null || !Asks.Confirm(action.Title, action.Message))
+        {
+            return;
+        }
+
+        WorkingText = action.Working;
+        IsWorking = true;
+        try
+        {
+            string? problem;
+            try
+            {
+                problem = await action.Run();
+            }
+            catch (Exception error) when (Core.Cloud.CloudErrors.IsExpected(error) || error is InvalidOperationException)
+            {
+                problem = error is Core.Cloud.ArmRequestException or InvalidOperationException
+                    ? error.Message
+                    : Core.Cloud.CloudErrors.Explain(error);
+            }
+
+            // The screen shows what Azure says now, whatever happened.
+            await ReloadAsync();
+            if (problem is not null)
+            {
+                Problems = [$"{action.Text}: {problem}", .. Problems];
+            }
+        }
+        finally
+        {
+            IsWorking = false;
+            WorkingText = "";
+        }
+    }
 
     [ObservableProperty]
     private IReadOnlyList<DetailSection> _sections = [];

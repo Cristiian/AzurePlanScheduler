@@ -1,14 +1,28 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Scaler.Core.Cloud;
+using Scaler.Core.Setup;
+using Scaler.Wpf.Services;
 
 namespace Scaler.Wpf.ViewModels;
 
-public sealed record SectionResult(IReadOnlyList<DetailSection> Sections, IReadOnlyList<string> Problems);
+public sealed record SectionResult(
+    IReadOnlyList<DetailSection> Sections,
+    IReadOnlyList<string> Problems,
+    IReadOnlyList<PageAction>? Actions = null);
 
 /// <summary>The screen of one resource. It reads when shown.</summary>
-public sealed class DetailViewModel(string title, Func<Task<SectionResult>> load) : SectionsPageViewModel(title)
+public sealed class DetailViewModel : SectionsPageViewModel
 {
+    private readonly Func<Task<SectionResult>> load;
+
+    public DetailViewModel(string title, Func<Task<SectionResult>> load, IConfirmService? confirm = null)
+        : base(title)
+    {
+        this.load = load;
+        Asks = confirm;
+    }
+
     public override Task ShownAsync() => ReloadAsync();
 
     protected override async Task ReloadAsync()
@@ -26,6 +40,7 @@ public sealed class DetailViewModel(string title, Func<Task<SectionResult>> load
             var result = await load();
             Sections = result.Sections;
             Problems = result.Problems;
+            Actions = result.Actions ?? [];
             Status = $"Read at {DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture)}";
             EmptyText = "Nothing to show.";
         }
@@ -58,21 +73,53 @@ public sealed class DetailPages(
     InventoryStore inventory,
     AutomationStore automation,
     TimeProvider clock,
-    ILogger<DetailPages> log) : IDetailPages
+    ILogger<DetailPages> log,
+    IAppOperator? operations = null,
+    IConfirmService? confirm = null) : IDetailPages
 {
     private const int RunsShown = 8;
 
     private static readonly TimeSpan EndsSoon = TimeSpan.FromDays(30);
 
-    public DetailViewModel ForApp(AppServiceInfo app) => new(app.Name, () => AppAsync(app));
+    public DetailViewModel ForApp(AppServiceInfo app) => new(app.Name, () => AppAsync(app), confirm);
 
     public DetailViewModel ForDatabase(SqlDatabaseInfo database) => new(database.Name, () => DatabaseAsync(database));
 
     public DetailViewModel ForServer(DatabaseServerInfo server) =>
         new(server.Name, () => Task.FromResult(Server(server)));
 
-    private async Task<SectionResult> AppAsync(AppServiceInfo app)
+    private static string ScheduleText(IReadOnlyList<PlanListing> listings)
     {
+        if (listings.Count != 1)
+        {
+            return listings.Count == 0 ? "None" : $"Listed by {PlanListings.Names(listings)}";
+        }
+
+        var (account, plan) = listings[0];
+        var name = account.Reference.Account.Name;
+        if (plan.Version != 2)
+        {
+            return $"Runbook version 1 ({name})";
+        }
+
+        var state = ScheduleStates.Of(account, plan.Schedule) switch
+        {
+            ScheduleState.On => "on",
+            ScheduleState.Off => "off",
+            ScheduleState.Incomplete => "incomplete",
+            _ => "not created",
+        };
+        return $"{plan.Schedule}: {state} ({name})";
+    }
+
+    private async Task<SectionResult> AppAsync(AppServiceInfo opened)
+    {
+        // After an action the state and tier come from the newest reading, not from when it was opened.
+        var app = inventory.Inventories
+            .SelectMany(i => i.Apps)
+            .FirstOrDefault(a => a.SubscriptionId == opened.SubscriptionId
+                && a.ResourceGroup.Equals(opened.ResourceGroup, StringComparison.OrdinalIgnoreCase)
+                && a.Name.Equals(opened.Name, StringComparison.OrdinalIgnoreCase)) ?? opened;
         var subscription = SubscriptionOf(app.SubscriptionId);
 
         // The checks compare roles with the Automation identities, so those come first.
@@ -96,6 +143,9 @@ public sealed class DetailPages(
             ? []
             : await Task.Run(() => Task.WhenAll(others.Select(id => directory.ReadPrincipalAsync(subscription, id))));
 
+        var listings = PlanListings.Of(automation.Accounts, AppServices.PlanKey(app));
+        var only = listings.Count == 1 ? listings[0] : null;
+
         var sections = new List<DetailSection>
         {
             new("Current state",
@@ -107,8 +157,15 @@ public sealed class DetailPages(
                     new("State", Format.Text(app.State)),
                     new("Resource group", app.ResourceGroup),
                     new("Subscription", Label(subscription)),
+                    new("Schedule", ScheduleText(listings)),
                 ],
-                []),
+                [],
+                listings.Count switch
+                {
+                    0 => "Scale up and scale down buttons appear once the app is on a schedule: Set up on the Resources screen.",
+                    > 1 => "More than one account lists this plan, so it cannot be scaled from here. Remove it from all but one on the Resources screen.",
+                    _ => null,
+                }),
             new("Settings",
                 [
                     new("Always On", Format.OnOff(details.AlwaysOn)),
@@ -154,7 +211,17 @@ public sealed class DetailPages(
         }
 
         sections.AddRange(forPlan.Union(forSite).Select(Runs));
-        return new SectionResult(sections, [.. details.Problems, .. inTenant.SelectMany(a => a.Problems)]);
+        // Without the means to change an app, its screen only reads.
+        var actions = operations is null ? [] : AppActions.For(
+            app,
+            details.SiteId,
+            subscription,
+            only?.Plan,
+            operations,
+            () => inventory.RefreshAsync(),
+            details.Instances,
+            details.AlwaysOn);
+        return new SectionResult(sections, [.. details.Problems, .. inTenant.SelectMany(a => a.Problems)], actions);
     }
 
     private static List<AutomationDetails> Able(

@@ -16,6 +16,22 @@
         <TextBlock Text="{Binding WorkingText}" Style="{StaticResource OptionalText}" Margin="0,0,0,12"
                    AutomationProperties.LiveSetting="Polite" />
 
+        <ItemsControl ItemsSource="{Binding Actions}" Focusable="False" IsEnabled="{Binding IsIdle}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Margin="0,0,0,8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Content="{Binding Text}" ToolTip="{Binding Hint}" ToolTipService.ShowOnDisabled="True"
+                            IsEnabled="{Binding Enabled}" Style="{StaticResource OutlineButton}" Margin="0,0,10,8"
+                            Command="{Binding DataContext.RunActionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <ItemsControl ItemsSource="{Binding Problems}" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

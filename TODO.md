@@ -220,7 +220,13 @@ since 2026-12-02.)
       **New schedule** and the wizard's "Create a schedule" are off with the reason,
       and the limits are set on **Usage and limits**. The alert limit applies once the
       app creates alerts, with the backup alerts below)
-- [ ] Manual scale up and down, restart and stop
+- [x] Manual scale up and down, restart and stop (buttons on an app's detail page:
+      Restart, Stop or Start on any app; Scale up now and Scale down now on a plan a
+      version 2 account schedules, with the runbook's blockers and the Always On
+      put-back, off when the plan is already there. All pressed against a test app on
+      2026-12-02: the writes and their order matched. A manual change is not written
+      to the saved history. The page names the plan's schedule, and a plan that two
+      accounts list is flagged and cannot be scaled)
 - [ ] Plan and App Service settings, showing old and new values before saving
 - [ ] Backup alerts: edit, enable or disable, test
 - [x] Remove a resource: delete the roles the app granted (**Remove** on a Resources
