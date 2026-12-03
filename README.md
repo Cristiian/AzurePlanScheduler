@@ -186,6 +186,11 @@ Copy `verify.local.example.psd1` to `verify.local.psd1`, fill it in, and run:
 .\verify.ps1
 ```
 
+## License
+
+[MIT](LICENSE). The app changes resources in your Azure subscription and can
+affect their cost and availability; it comes with no warranty.
+
 ## Secrets and local files
 
 Never commit credentials or identifiers. These are ignored by Git:

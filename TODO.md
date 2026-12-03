@@ -314,7 +314,7 @@ Can start after phase 3 to ship a read-only preview.
       tag
 - [ ] Pin actions to commit SHAs (pinned on 2026-12-03; tick when both workflows
       have run)
-- [ ] **(you)** Choose a license: the public repository has none
+- [x] **(you)** Choose a license: MIT (`LICENSE`)
 - [ ] Test the main exe on a Windows PC without .NET, and the small one on a PC
       with the .NET 10 Desktop Runtime
 - [ ] User guide in the README, including how to verify a download (written on
