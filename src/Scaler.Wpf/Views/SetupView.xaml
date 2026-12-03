@@ -113,7 +113,8 @@
                 <StackPanel>
                     <TextBlock Text="Schedule" FontSize="15" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0" IsEnabled="{Binding CanChooseSchedule}">
-                        <RadioButton Content="Create a schedule for this app" IsChecked="{Binding UsesNewSchedule}" GroupName="ScheduleMode" Margin="0,0,20,0" />
+                        <RadioButton Content="Create a schedule for this app" IsChecked="{Binding UsesNewSchedule}" GroupName="ScheduleMode" Margin="0,0,20,0"
+                                     IsEnabled="{Binding CanCreateNewSchedule}" />
                         <RadioButton Content="Use an existing schedule" IsChecked="{Binding UsesExisting}" GroupName="ScheduleMode"
                                      IsEnabled="{Binding HasExistingSchedules}" />
                     </StackPanel>
@@ -125,6 +126,10 @@
                                    Text="The app follows the hours of that schedule. Its days and times are not changed here." />
                     </StackPanel>
 
+                    <Border Style="{StaticResource Notice}" Margin="0,12,0,0"
+                            Visibility="{Binding HasScheduleLimitProblem, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding ScheduleLimitProblem}" TextWrapping="Wrap" />
+                    </Border>
                     <Border Style="{StaticResource Notice}" Margin="0,12,0,0"
                             Visibility="{Binding HasMoveNote, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding MoveNote}" TextWrapping="Wrap" />

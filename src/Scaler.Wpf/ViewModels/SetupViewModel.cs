@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Scaler.Core.Cloud;
+using Scaler.Core.Settings;
 using Scaler.Core.Setup;
 using Scaler.Wpf.Services;
 
@@ -126,6 +127,7 @@ public sealed partial class SetupViewModel : PageViewModel
     private readonly ILogger _log;
     private readonly ManagedSetup? _managed;
     private readonly IPlaceReader? _places;
+    private readonly ISettingsService? _settings;
     private AppDetails? _read;
     private SetupConfirmation? _confirmation;
     private readonly List<TierChoice> _upChoices = [.. UpTiers];
@@ -143,11 +145,13 @@ public sealed partial class SetupViewModel : PageViewModel
         INavigator navigator,
         ILogger log,
         ManagedSetup? managed = null,
-        IPlaceReader? places = null)
+        IPlaceReader? places = null,
+        ISettingsService? settings = null)
         : base($"{(managed is null ? "Set up" : "Reconfigure")} {app.Name}")
     {
         _managed = managed;
         _places = places;
+        _settings = settings;
         _app = app;
         _appsOnPlan = appsOnPlan;
         _subscription = subscription;
@@ -709,6 +713,25 @@ public sealed partial class SetupViewModel : PageViewModel
         return found;
     }
 
+    /// <summary>Why the chosen account cannot take another schedule; empty when it can.</summary>
+    public string ScheduleLimitProblem
+    {
+        get
+        {
+            if (SelectedAccount?.Existing is not { } account)
+            {
+                return "";
+            }
+
+            var maximum = _settings?.Current.LimitsFor(account.Reference.Id).MaxSchedules ?? AutomationLimits.DefaultMaximum;
+            return ScheduleLimits.Problem(account, maximum) ?? "";
+        }
+    }
+
+    public bool CanCreateNewSchedule => ScheduleLimitProblem.Length == 0;
+
+    public bool HasScheduleLimitProblem => !CanCreateNewSchedule;
+
     private void LoadExistingSchedules()
     {
         var found = SelectedAccount?.Existing is { } existing
@@ -723,6 +746,14 @@ public sealed partial class SetupViewModel : PageViewModel
         {
             UsesNewSchedule = true;
         }
+        else if (!CanCreateNewSchedule)
+        {
+            UsesNewSchedule = false;
+        }
+
+        OnPropertyChanged(nameof(ScheduleLimitProblem));
+        OnPropertyChanged(nameof(CanCreateNewSchedule));
+        OnPropertyChanged(nameof(HasScheduleLimitProblem));
     }
 
     // ---- validation and the request
@@ -803,6 +834,11 @@ public sealed partial class SetupViewModel : PageViewModel
     {
         if (UsesNewSchedule)
         {
+            if (!CanCreateNewSchedule)
+            {
+                return ScheduleLimitProblem;
+            }
+
             if (string.IsNullOrWhiteSpace(ScheduleName))
             {
                 return "Name the schedule.";
@@ -1220,7 +1256,8 @@ public sealed class SetupPages(
     IConfirmService confirm,
     INavigator navigator,
     ILoggerFactory loggers,
-    IPlaceReader places) : ISetupPages
+    IPlaceReader places,
+    ISettingsService settings) : ISetupPages
 {
     public SetupViewModel For(AppServiceInfo app, ManagedSetup? managed = null)
     {
@@ -1245,7 +1282,8 @@ public sealed class SetupPages(
             navigator,
             loggers.CreateLogger<SetupViewModel>(),
             managed,
-            places);
+            places,
+            settings);
 
         // What the setup writes shows up in Resources without a manual refresh.
         model.AzureChanged += (_, _) => _ = inventory.RestartAsync();

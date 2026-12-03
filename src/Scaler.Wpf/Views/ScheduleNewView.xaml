@@ -13,6 +13,7 @@
                 <TextBlock Text="Automation account" Style="{StaticResource Muted}" Margin="0,8,0,0" />
                 <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}"
                           MinWidth="320" MaxWidth="520" HorizontalAlignment="Left" AutomationProperties.Name="Automation account" />
+                <TextBlock Text="{Binding LimitText}" Style="{StaticResource OptionalText}" TextWrapping="Wrap" />
                 <TextBlock Text="Name" Style="{StaticResource Muted}" Margin="0,8,0,0" />
                 <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left"
                          AutomationProperties.Name="Schedule name" />

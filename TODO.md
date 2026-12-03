@@ -216,7 +216,10 @@ since 2026-12-02.)
       app on it; the setup refuses a plan on another schedule unless it is a move, lists
       every app on the plan, and the runbook refuses a plan twice and skips a plan with an
       app that is not listed; Resources flags an app that joined the plan later)
-- [ ] Schedule and alert limits per Automation account
+- [ ] Schedule and alert limits per Automation account (schedules done: at the limit,
+      **New schedule** and the wizard's "Create a schedule" are off with the reason,
+      and the limits are set on **Usage and limits**. The alert limit applies once the
+      app creates alerts, with the backup alerts below)
 - [ ] Manual scale up and down, restart and stop
 - [ ] Plan and App Service settings, showing old and new values before saving
 - [ ] Backup alerts: edit, enable or disable, test

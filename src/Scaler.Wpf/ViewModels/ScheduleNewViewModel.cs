@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Scaler.Core.Cloud;
+using Scaler.Core.Settings;
 using Scaler.Core.Setup;
 using Scaler.Wpf.Services;
 
@@ -24,15 +25,18 @@ public sealed partial class ScheduleNewViewModel : PageViewModel
     private readonly IConfirmService _confirm;
     private readonly INavigator _navigator;
     private readonly ILogger _log;
+    private readonly ISettingsService? _settings;
 
     public ScheduleNewViewModel(
         AutomationStore automation,
         IScheduleCreator creator,
         IConfirmService confirm,
         INavigator navigator,
-        ILogger log)
+        ILogger log,
+        ISettingsService? settings = null)
         : base("New schedule")
     {
+        _settings = settings;
         _automation = automation;
         _creator = creator;
         _confirm = confirm;
@@ -45,7 +49,8 @@ public sealed partial class ScheduleNewViewModel : PageViewModel
             .Select(a => new ScheduleAccountChoice($"{a.Reference.Account.Name} · {a.Reference.Subscription.Name}", a))
             .ToList();
         Accounts = usable;
-        _selectedAccount = usable.FirstOrDefault();
+        // An account with room first, so the screen opens on one that can take the schedule.
+        _selectedAccount = usable.FirstOrDefault(c => LimitProblem(c.Account) is null) ?? usable.FirstOrDefault();
         var without = automation.Accounts.Count - usable.Count;
         Note = usable.Count == 0
             ? "No Automation account has the app's runbook yet. Set up an app first (Set up on the Resources screen): that creates the account's runbook."
@@ -82,9 +87,10 @@ public sealed partial class ScheduleNewViewModel : PageViewModel
             {
                 OnPropertyChanged();
             }
-            else
+            else if (SetProperty(ref _selectedAccount, value))
             {
-                SetProperty(ref _selectedAccount, value);
+                OnPropertyChanged(nameof(LimitText));
+                OnPropertyChanged(nameof(CanSave));
             }
         }
     }
@@ -114,7 +120,18 @@ public sealed partial class ScheduleNewViewModel : PageViewModel
     /// <summary>What the progress bar watches.</summary>
     public bool IsWorking => IsBusy;
 
-    public bool CanSave => !IsBusy && SelectedAccount is not null;
+    public bool CanSave => !IsBusy && SelectedAccount is not null && LimitProblem(SelectedAccount.Account) is null;
+
+    /// <summary>How full the chosen account is, or why it cannot take a schedule.</summary>
+    public string LimitText => SelectedAccount is not { Account: var account }
+        ? ""
+        : LimitProblem(account)
+          ?? $"{ScheduleLimits.Used(account)} of {Maximum(account)} schedules used in this account.";
+
+    private int Maximum(AutomationDetails account) =>
+        _settings?.Current.LimitsFor(account.Reference.Id).MaxSchedules ?? AutomationLimits.DefaultMaximum;
+
+    private string? LimitProblem(AutomationDetails account) => ScheduleLimits.Problem(account, Maximum(account));
 
     /// <summary>What is wrong with the values, or null.</summary>
     public string? Check(out ScheduleEdit? edit)
@@ -123,6 +140,11 @@ public sealed partial class ScheduleNewViewModel : PageViewModel
         if (SelectedAccount is null)
         {
             return "No account can take a schedule yet.";
+        }
+
+        if (LimitProblem(SelectedAccount.Account) is { } full)
+        {
+            return full;
         }
 
         if (!SetupViewModel.TryTime(UpTime, out var up) || !SetupViewModel.TryTime(DownTime, out var down))

@@ -42,6 +42,10 @@ public abstract partial class SectionsPageViewModel(string title) : PageViewMode
     [ObservableProperty]
     private string _toolbarText = "";
 
+    /// <summary>Why the toolbar button is off, or what it does.</summary>
+    [ObservableProperty]
+    private string? _toolbarHint;
+
     public bool HasToolbarCommand => ToolbarCommand is not null;
 
     /// <summary>True while the screen is changing Azure; its buttons are off until it ends.</summary>

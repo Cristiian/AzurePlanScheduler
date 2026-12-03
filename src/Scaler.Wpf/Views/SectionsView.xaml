@@ -7,6 +7,7 @@
                     Command="{Binding RefreshCommand}" />
             <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="{Binding ToolbarText}"
                     Command="{Binding ToolbarCommand}" Margin="0,0,10,0"
+                    ToolTip="{Binding ToolbarHint}" ToolTipService.ShowOnDisabled="True"
                     Visibility="{Binding HasToolbarCommand, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding Status}" Style="{StaticResource Muted}" VerticalAlignment="Center"
                        AutomationProperties.LiveSetting="Polite" />

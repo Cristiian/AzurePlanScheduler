@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Scaler.Core.Cloud;
+using Scaler.Core.Settings;
 using Scaler.Core.Setup;
 using Scaler.Wpf.Services;
 
@@ -61,7 +62,8 @@ public sealed class SchedulesViewModel(
     IConfirmService? confirm = null,
     ILoggerFactory? loggers = null,
     IScheduleCreator? creator = null,
-    IScheduleDeleter? deleter = null)
+    IScheduleDeleter? deleter = null,
+    ISettingsService? settings = null)
     : AutomationPageViewModel("Schedules", inventory, automation)
 {
     private readonly AutomationStore _automation = automation;
@@ -70,7 +72,7 @@ public sealed class SchedulesViewModel(
     public ScheduleNewViewModel? NewSchedule() =>
         navigator is not null && creator is not null && confirm is not null
             ? new ScheduleNewViewModel(
-                _automation, creator, confirm, navigator, (loggers ?? NullLoggerFactory.Instance).CreateLogger<ScheduleNewViewModel>())
+                _automation, creator, confirm, navigator, (loggers ?? NullLoggerFactory.Instance).CreateLogger<ScheduleNewViewModel>(), settings)
             : null;
 
     private async Task DeleteAsync(AutomationDetails account, string schedule, IScheduleDeleter deleter, IConfirmService ask)
@@ -114,14 +116,31 @@ public sealed class SchedulesViewModel(
 
     private RelayCommand? _newCommand;
 
+    private bool _roomForOne = true;
+
+    // The limits may have changed on the Usage screen since the accounts were read.
+    public override Task ShownAsync()
+    {
+        UpdateToolbar(_automation.Accounts);
+        return base.ShownAsync();
+    }
+
     // The button is there only when an account could take the schedule: with none that has
     // the runbook, it could do nothing.
     private void UpdateToolbar(IReadOnlyList<AutomationDetails> accounts)
     {
-        var offered = navigator is not null && creator is not null && confirm is not null
-            && accounts.Any(ScheduleCreator.HasRunbook);
+        var usable = accounts.Where(ScheduleCreator.HasRunbook).ToList();
+        var offered = navigator is not null && creator is not null && confirm is not null && usable.Count > 0;
+
+        // At the limit of every account that could take one, the button stays and says why it is off.
+        var full = usable
+            .Select(a => ScheduleLimits.Problem(a, settings?.Current.LimitsFor(a.Reference.Id).MaxSchedules ?? AutomationLimits.DefaultMaximum))
+            .ToList();
+        _roomForOne = full.Any(p => p is null);
         ToolbarText = offered ? "New schedule" : "";
-        ToolbarCommand = offered ? _newCommand ??= new RelayCommand(() => navigator!.Open(NewSchedule()!)) : null;
+        ToolbarHint = offered && !_roomForOne ? string.Join(" ", full) : null;
+        ToolbarCommand = offered ? _newCommand ??= new RelayCommand(() => navigator!.Open(NewSchedule()!), () => _roomForOne) : null;
+        _newCommand?.NotifyCanExecuteChanged();
     }
 
     protected override string NothingFound => "The Automation accounts have no schedules.";
