@@ -79,8 +79,6 @@ public enum ChangeState
     /// <summary>Exists and stays as it is.</summary>
     Exists,
 
-    /// <summary>Created only after the test jobs pass.</summary>
-    Pending,
 }
 
 /// <param name="Reference">What the step acts on: a role's scope, or the name of a schedule.</param>
@@ -93,7 +91,7 @@ public sealed record SetupChange(
     string Reference = "",
     string Detail = "")
 {
-    public bool WritesAzure => State is ChangeState.Create or ChangeState.Update or ChangeState.Pending;
+    public bool WritesAzure => State is ChangeState.Create or ChangeState.Update;
 }
 
 /// <param name="Blockers">Reasons the setup must not start; empty when it can.</param>
@@ -106,9 +104,8 @@ public sealed record SetupPlan(
 {
     public bool CanApply => Blockers.Count == 0;
 
-    public IEnumerable<SetupChange> Now => Changes.Where(c => c.State != ChangeState.Pending);
-
-    public IEnumerable<SetupChange> Later => Changes.Where(c => c.State == ChangeState.Pending);
+    /// <summary>Every change, in the order it is applied.</summary>
+    public IEnumerable<SetupChange> Now => Changes;
 }
 
 /// <summary>
@@ -324,15 +321,15 @@ public static class SetupPlanner
             changes.Add(new(
                 ChangeKind.Schedule,
                 part,
-                exists ? ChangeState.Exists : ChangeState.Pending,
-                exists ? "Days and time stay as they are" : $"{time:HH\\:mm} {request.Schedule.TimeZone}",
+                exists ? ChangeState.Exists : ChangeState.Create,
+                exists ? "Days and time stay as they are" : $"Created switched off: {time:HH\\:mm} {request.Schedule.TimeZone}",
                 part,
                 direction));
             changes.Add(new(
                 ChangeKind.ScheduleLink,
                 $"{part} to {RunbookName}",
-                linked ? ChangeState.Exists : ChangeState.Pending,
-                "After both test jobs pass",
+                linked ? ChangeState.Exists : ChangeState.Create,
+                "Runs the runbook in this direction",
                 part,
                 direction));
         }

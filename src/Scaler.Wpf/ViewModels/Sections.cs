@@ -22,9 +22,13 @@ public sealed record DetailSection(
     IReadOnlyList<Check> Checks,
     string? Note = null,
     System.Windows.Input.ICommand? Command = null,
-    string? CommandText = null)
+    string? CommandText = null,
+    System.Windows.Input.ICommand? SecondCommand = null,
+    string? SecondCommandText = null)
 {
     public bool HasCommand => Command is not null;
+
+    public bool HasSecondCommand => SecondCommand is not null;
 }
 
 /// <summary>A screen made of cards that are read from Azure.</summary>

@@ -536,7 +536,7 @@ provided by `Azure.Identity`.
 | `SetupStateReader` | Reads the provider, the account, its variables, runtime environment, runbook, schedules, links and the identity's roles; asks Azure whether the signed-in person may create the account and assign the roles. Stops if anything cannot be read | No |
 | `SetupPlanner` | Turns the choices and that state into the change list (create, update, exists, pending) and the blockers. The same plan is reviewed and applied | No |
 | `SetupConfirmation` | The person's yes to one plan without blockers; the applier takes nothing else | No |
-| `SetupApplier` | Applies the confirmed plan in order and stops at the first failure; starts a test job and reads its result line; creates the schedules and links once both tests pass | Yes, through `ArmWriter` |
+| `SetupApplier` | Applies the confirmed plan in order and stops at the first failure; starts a test job and reads its result line; creates the schedule and its links with the rest, switched off, and switches it on only when asked after both tests passed | Yes, through `ArmWriter` |
 | `ScalerAppsFile` | Reads and writes the `ScalerApps` variable: adds or replaces one plan and keeps everything else | No |
 
 Rules it keeps: a plan belongs to one schedule; every app on the plan is listed; a schedule that

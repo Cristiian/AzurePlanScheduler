@@ -133,7 +133,7 @@ public sealed class SetupPlannerTests
         plan.Changes.Single(c => c.Kind == kind && (targetStart is null || c.Target.StartsWith(targetStart, StringComparison.Ordinal))).State;
 
     [Fact]
-    public void On_an_empty_subscription_everything_is_created_and_the_schedule_waits_for_the_tests()
+    public void On_an_empty_subscription_everything_is_created_and_the_schedule_starts_switched_off()
     {
         var plan = SetupPlanner.Build(Request(), Nothing);
 
@@ -146,9 +146,12 @@ public sealed class SetupPlannerTests
         Assert.Equal(ChangeState.Create, State(plan, ChangeKind.StateVariable));
         Assert.Equal(ChangeState.Create, State(plan, ChangeKind.RuntimeEnvironment));
         Assert.Equal(ChangeState.Create, State(plan, ChangeKind.Runbook));
-        Assert.All(plan.Later, c => Assert.True(c.Kind is ChangeKind.Schedule or ChangeKind.ScheduleLink));
-        Assert.Equal(4, plan.Later.Count());
-        Assert.DoesNotContain(plan.Now, c => c.Kind is ChangeKind.Schedule or ChangeKind.ScheduleLink);
+        // The schedule is created with everything else, switched off, after the runbook it runs.
+        var schedule = plan.Changes.Where(c => c.Kind is ChangeKind.Schedule or ChangeKind.ScheduleLink).ToList();
+        Assert.Equal(4, schedule.Count);
+        Assert.All(schedule, c => Assert.Equal(ChangeState.Create, c.State));
+        Assert.True(plan.Changes.ToList().IndexOf(schedule[0]) > plan.Changes.ToList().FindIndex(c => c.Kind == ChangeKind.Runbook));
+        Assert.Contains("switched off", schedule[0].Note);
     }
 
     [Fact]
@@ -280,7 +283,7 @@ public sealed class SetupPlannerTests
 
         Assert.True(plan.CanApply);
         Assert.Equal(ChangeState.Exists, State(plan, ChangeKind.Schedule, "weekday-up"));
-        Assert.Equal(ChangeState.Pending, State(plan, ChangeKind.ScheduleLink, "weekday-up"));
+        Assert.Equal(ChangeState.Create, State(plan, ChangeKind.ScheduleLink, "weekday-up"));
     }
 
     [Fact]
@@ -304,7 +307,7 @@ public sealed class SetupPlannerTests
         var linked = SetupPlanner.Build(existingSchedule, Ready() with { Schedules = schedules, Links = [mine] });
         Assert.True(linked.CanApply);
         Assert.Equal(ChangeState.Exists, State(linked, ChangeKind.ScheduleLink, "weekday-up"));
-        Assert.Equal(ChangeState.Pending, State(linked, ChangeKind.ScheduleLink, "weekday-down"));
+        Assert.Equal(ChangeState.Create, State(linked, ChangeKind.ScheduleLink, "weekday-down"));
 
         var clash = SetupPlanner.Build(existingSchedule, Ready() with { Schedules = schedules, Links = [production] });
         Assert.False(clash.CanApply);

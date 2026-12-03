@@ -103,7 +103,7 @@ public sealed class SetupApplierTests
     }
 
     [Fact]
-    public async Task On_an_empty_subscription_every_step_is_written_in_order_and_the_schedule_is_not()
+    public async Task On_an_empty_subscription_every_step_is_written_in_order_and_the_schedule_comes_last()
     {
         var writer = new FakeWriter();
 
@@ -123,9 +123,12 @@ public sealed class SetupApplierTests
                 $"PUT {Account}/runbooks/Scale-Resources",
                 $"PUT {Account}/runbooks/Scale-Resources/draft/content",
                 $"POST {Account}/runbooks/Scale-Resources/publish",
+                $"PUT {Account}/schedules/weekday-up",
+                "PUT " + Account + "/jobSchedules/" + steps[11].Split('/')[^1],
+                $"PUT {Account}/schedules/weekday-down",
+                "PUT " + Account + "/jobSchedules/" + steps[13].Split('/')[^1],
             ],
             steps);
-        Assert.DoesNotContain(steps, s => s.Contains("schedules") || s.Contains("jobSchedules"));
     }
 
     private const string PlanId = "/subscriptions/sub-1/resourceGroups/my-app-rg/providers/Microsoft.Web/serverfarms/my-app-plan";
@@ -299,28 +302,64 @@ public sealed class SetupApplierTests
     }
 
     [Fact]
-    public async Task The_schedules_and_their_links_are_created_only_when_asked()
+    public async Task The_schedules_and_their_links_are_created_with_the_rest_and_switched_off()
     {
         var writer = new FakeWriter();
-        var applier = Applier(writer);
-        var confirmation = SetupConfirmation.Confirm(PlanFor(Nothing));
 
-        var outcome = await applier.EnableScheduleAsync(confirmation, Subscription);
+        var outcome = await Apply(Applier(writer), PlanFor(Nothing));
 
         Assert.True(outcome.Succeeded, outcome.Message);
-        Assert.Equal(4, writer.Writes.Count);
-        using var up = JsonDocument.Parse(writer.Writes[0].Body!);
+        var parts = writer.Writes.Where(w => w.Path.Contains("/schedules/")).ToList();
+        Assert.Equal(2, parts.Count);
+        using var up = JsonDocument.Parse(parts[0].Body!);
         var schedule = up.RootElement.GetProperty("properties");
         Assert.Equal(["Monday", "Friday"], schedule.GetProperty("advancedSchedule").GetProperty("weekDays").EnumerateArray().Select(d => d.GetString()));
         Assert.Equal("America/Mexico_City", schedule.GetProperty("timeZone").GetString());
         Assert.Equal("Week", schedule.GetProperty("frequency").GetString());
+        Assert.False(schedule.GetProperty("isEnabled").GetBoolean());
         Assert.StartsWith("2026-12-02T07:00:00", schedule.GetProperty("startTime").GetString());
-        Assert.Contains("weekday-up", writer.Writes[0].Path);
-        using var link = JsonDocument.Parse(writer.Writes[1].Body!);
+        Assert.Contains("weekday-up", parts[0].Path);
+        using var down = JsonDocument.Parse(parts[1].Body!);
+        Assert.False(down.RootElement.GetProperty("properties").GetProperty("isEnabled").GetBoolean());
+
+        var links = writer.Writes.Where(w => w.Path.Contains("/jobSchedules/")).ToList();
+        Assert.Equal(2, links.Count);
+        using var link = JsonDocument.Parse(links[0].Body!);
         var parameters = link.RootElement.GetProperty("properties").GetProperty("parameters");
         Assert.Equal("Up", parameters.GetProperty("Direction").GetString());
         Assert.Equal("weekday", parameters.GetProperty("Schedule").GetString());
         Assert.Equal("Scale-Resources", link.RootElement.GetProperty("properties").GetProperty("runbook").GetProperty("name").GetString());
+        // After the runbook is published: a link to a runbook that is not there would fail.
+        Assert.True(writer.Writes.FindIndex(w => w.Path.Contains("/publish")) < writer.Writes.FindIndex(w => w.Path.Contains("/schedules/")));
+    }
+
+    [Fact]
+    public async Task Switching_the_schedule_on_patches_both_parts_and_nothing_else()
+    {
+        var writer = new FakeWriter();
+
+        var outcome = await Applier(writer).SwitchScheduleOnAsync(SetupConfirmation.Confirm(PlanFor(Nothing)), Subscription);
+
+        Assert.True(outcome.Succeeded, outcome.Message);
+        Assert.Equal(2, writer.Writes.Count);
+        Assert.All(writer.Writes, w =>
+        {
+            Assert.Equal(HttpMethod.Patch, w.Method);
+            Assert.Equal("""{"properties":{"isEnabled":true}}""", w.Body);
+        });
+        Assert.EndsWith("/schedules/weekday-up?api-version=2024-10-23", writer.Writes[0].Path);
+        Assert.EndsWith("/schedules/weekday-down?api-version=2024-10-23", writer.Writes[1].Path);
+    }
+
+    [Fact]
+    public async Task A_refusal_when_switching_on_is_reported_with_the_reason()
+    {
+        var writer = new FakeWriter().Fail("weekday-down", new ArmRequestException(403, "AuthorizationFailed", "no"));
+
+        var outcome = await Applier(writer).SwitchScheduleOnAsync(SetupConfirmation.Confirm(PlanFor(Nothing)), Subscription);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Contains("AuthorizationFailed", outcome.Message);
     }
 
     [Fact]
@@ -337,14 +376,15 @@ public sealed class SetupApplierTests
     }
 
     [Fact]
-    public async Task A_failure_while_enabling_the_schedule_stops_there()
+    public async Task A_failure_while_creating_the_schedule_stops_there_and_says_which_step()
     {
         var writer = new FakeWriter().Fail("jobSchedules", new ArmRequestException(409, "Conflict", "no"));
 
-        var outcome = await Applier(writer).EnableScheduleAsync(SetupConfirmation.Confirm(PlanFor(Nothing)), Subscription);
+        var outcome = await Apply(Applier(writer), PlanFor(Nothing));
 
         Assert.False(outcome.Succeeded);
-        Assert.Equal(2, writer.Writes.Count);
+        Assert.Contains("weekday-up to Scale-Resources", outcome.Message);
+        Assert.DoesNotContain(writer.Writes, w => w.Path.Contains("/schedules/weekday-down"));
     }
 
     // Answers a job's status and its one output line.

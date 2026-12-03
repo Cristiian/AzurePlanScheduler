@@ -290,7 +290,8 @@ public sealed class SetupViewModelTests
         Assert.Equal(1, rig.State.Reads);
         Assert.Contains(model.Rows, r => r.Title == "Automation account my-automation" && r.StateText == "To create");
         Assert.Contains(model.Rows, r => r.Title == "Runbook Scale-Resources");
-        Assert.Contains(model.Rows, r => r.StateText == "After the tests");
+        Assert.Contains(model.Rows, r => r.Title == "Schedule weekday-up" && r.StateText == "To create");
+        Assert.True(model.NeedsSchedule == false);
         Assert.Empty(model.Blockers);
         Assert.True(model.CanGoNext);
         Assert.Empty(rig.Writer.Writes);
@@ -372,12 +373,15 @@ public sealed class SetupViewModelTests
 
         Assert.True(rig.Model.Applied);
         Assert.NotEmpty(rig.Writer.Writes);
-        Assert.DoesNotContain(rig.Writer.Writes, w => w.Path.Contains("schedules"));
-        Assert.All(rig.Model.Rows.Where(r => r.Change.State != ChangeState.Pending), r => Assert.Equal("Done", r.Result));
+        // The schedule is created with the rest, but switched off.
+        Assert.Equal(2, rig.Writer.Writes.Count(w => w.Path.Contains("/schedules/")));
+        Assert.All(rig.Writer.Writes.Where(w => w.Path.Contains("/schedules/")), w => Assert.Contains("\"isEnabled\":false", w.Body));
+        Assert.All(rig.Model.Rows, r => Assert.Equal("Done", r.Result));
         Assert.False(rig.Model.CanApplyChanges);
         Assert.True(rig.Model.CanTestUp);
         Assert.False(rig.Model.CanTestDown);
-        Assert.False(rig.Model.CanEnable);
+        Assert.True(rig.Model.NeedsSchedule);
+        Assert.False(rig.Model.CanFinish);
     }
 
     [Fact]
@@ -408,16 +412,96 @@ public sealed class SetupViewModelTests
 
         Assert.Empty(rig.Writer.Writes);
         Assert.Contains("really changes plan", rig.Confirm.Asked.Single());
-        Assert.False(rig.Model.CanEnable);
+        Assert.False(rig.Model.CanFinish);
+    }
+
+    private static async Task<Rig> ReadyToCreate()
+    {
+        var rig = await AtApply();
+        rig.Confirm.Answer = true;
+        await rig.Model.ApplyChangesCommand.ExecuteAsync(null);
+        rig.Model.UpPassed = true;
+        rig.Model.DownPassed = true;
+        return rig;
     }
 
     [Fact]
-    public async Task Done_is_only_available_once_the_schedule_is_enabled()
+    public async Task After_both_tests_the_schedule_is_switched_on_after_a_yes_and_done_turns_on()
+    {
+        var rig = await ReadyToCreate();
+        rig.Writer.Writes.Clear();
+        rig.Confirm.Asked.Clear();
+
+        Assert.True(rig.Model.SwitchOn);
+        Assert.True(rig.Model.CanChangeSwitch);
+        Assert.False(rig.Model.CanFinish);
+
+        await rig.Model.AfterTestsAsync();
+
+        var asked = Assert.Single(rig.Confirm.Asked);
+        Assert.Contains("Both tests passed", asked);
+        Assert.Equal(2, rig.Writer.Writes.Count);
+        Assert.All(rig.Writer.Writes, w =>
+        {
+            Assert.Equal(HttpMethod.Patch, w.Method);
+            Assert.Contains("\"isEnabled\":true", w.Body);
+        });
+        Assert.Contains("The schedule is on", rig.Model.ScheduleResult);
+        Assert.True(rig.Model.CanFinish);
+        Assert.False(rig.Model.CanChangeSwitch);
+    }
+
+    [Fact]
+    public async Task Unticking_the_box_keeps_the_schedule_off_without_asking_and_done_still_turns_on()
+    {
+        var rig = await ReadyToCreate();
+        rig.Writer.Writes.Clear();
+        rig.Confirm.Asked.Clear();
+        rig.Model.SwitchOn = false;
+
+        await rig.Model.AfterTestsAsync();
+
+        Assert.Empty(rig.Confirm.Asked);
+        Assert.Empty(rig.Writer.Writes);
+        Assert.Contains("The schedule is off", rig.Model.ScheduleResult);
+        Assert.True(rig.Model.CanFinish);
+    }
+
+    [Fact]
+    public async Task Declining_to_switch_it_on_leaves_it_off_and_the_setup_complete()
+    {
+        var rig = await ReadyToCreate();
+        rig.Writer.Writes.Clear();
+        rig.Confirm.Answer = false;
+
+        await rig.Model.AfterTestsAsync();
+
+        Assert.Empty(rig.Writer.Writes);
+        Assert.Contains("The schedule is off", rig.Model.ScheduleResult);
+        Assert.True(rig.Model.CanFinish);
+    }
+
+    [Fact]
+    public async Task A_refused_switch_on_is_reported_and_the_schedule_stays_off()
+    {
+        var rig = await ReadyToCreate();
+        rig.Writer.Writes.Clear();
+        rig.Writer.Fail("weekday-down", new ArmRequestException(403, "AuthorizationFailed", "no"));
+
+        await rig.Model.AfterTestsAsync();
+
+        Assert.Contains("AuthorizationFailed", rig.Model.ScheduleResult);
+        Assert.Contains("stays off", rig.Model.ScheduleResult);
+        Assert.True(rig.Model.CanFinish);
+    }
+
+    [Fact]
+    public async Task Done_is_only_available_once_the_schedule_step_is_complete()
     {
         var rig = await AtApply();
 
         Assert.False(rig.Model.CanFinish);
-        rig.Model.ScheduleEnabled = true;
+        rig.Model.ScheduleDone = true;
         Assert.True(rig.Model.CanFinish);
         rig.Model.IsBusy = true;
         Assert.False(rig.Model.CanFinish);

@@ -88,7 +88,8 @@ public sealed class SetupApplier(
         CancellationToken cancellationToken = default)
     {
         var plan = confirmation.Plan;
-        var account = plan.Request.Automation;
+        var request = plan.Request;
+        var account = request.Automation;
         var accountId = AccountId(account);
         string? principalId = null;
 
@@ -153,6 +154,12 @@ public sealed class SetupApplier(
                         break;
                     case ChangeKind.Runbook:
                         await PublishRunbookAsync(automationSubscription, accountId, location, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case ChangeKind.Schedule:
+                        await CreateSchedulePartAsync(automationSubscription, accountId, request.Schedule, change, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case ChangeKind.ScheduleLink:
+                        await CreateLinkAsync(automationSubscription, accountId, request.Schedule, change, cancellationToken).ConfigureAwait(false);
                         break;
                     case ChangeKind.ScheduleOff:
                         foreach (var part in new[] { $"{change.Reference}-up", $"{change.Reference}-down" })
@@ -257,68 +264,80 @@ public sealed class SetupApplier(
             reason);
     }
 
-    /// <summary>Creates the schedules and links that waited for the tests.</summary>
-    public async Task<SetupOutcome> EnableScheduleAsync(
+    /// <summary>
+    /// Switches the schedule on, once the tests have passed. The schedule and its links were
+    /// created switched off with the other changes, so nothing could run before the tests.
+    /// </summary>
+    public async Task<SetupOutcome> SwitchScheduleOnAsync(
         SetupConfirmation confirmation,
         SubscriptionInfo automationSubscription,
-        IProgress<SetupProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var plan = confirmation.Plan;
         var accountId = AccountId(plan.Request.Automation);
-        var request = plan.Request.Schedule;
-
-        foreach (var change in plan.Later)
+        var name = plan.Request.Schedule.Name;
+        try
         {
-            progress?.Report(new SetupProgress(change, StepStatus.Running));
-            try
+            foreach (var part in new[] { $"{name}-up", $"{name}-down" })
             {
-                if (change.Kind == ChangeKind.Schedule)
-                {
-                    var time = change.Detail == "Up" ? request.UpTime : request.DownTime;
-                    await Put(automationSubscription, $"{accountId}/schedules/{change.Reference}?{Api}", new
-                    {
-                        name = change.Reference,
-                        properties = new
-                        {
-                            startTime = ScheduleTimes.Format(FirstStart(time, request.TimeZone)),
-                            frequency = "Week",
-                            interval = 1,
-                            timeZone = request.TimeZone,
-                            advancedSchedule = new { weekDays = request.Days.Select(d => d.ToString()).ToArray() },
-                        },
-                    }, cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    await Put(automationSubscription, $"{accountId}/jobSchedules/{Guid.NewGuid()}?{Api}", new
-                    {
-                        properties = new
-                        {
-                            schedule = new { name = change.Reference },
-                            runbook = new { name = SetupPlanner.RunbookName },
-                            parameters = new Dictionary<string, string>
-                            {
-                                ["Direction"] = change.Detail,
-                                ["Schedule"] = request.Name,
-                            },
-                        },
-                    }, cancellationToken).ConfigureAwait(false);
-                }
-
-                progress?.Report(new SetupProgress(change, StepStatus.Done));
+                await writer.SendAsync(
+                    automationSubscription,
+                    new ArmWrite(HttpMethod.Patch, $"{accountId}/schedules/{Uri.EscapeDataString(part)}?{Api}", "{\"properties\":{\"isEnabled\":true}}"),
+                    cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
-            {
-                log.LogWarning(error, "Enabling the schedule stopped at {Step}", change.Target);
-                var message = Say(error);
-                progress?.Report(new SetupProgress(change, StepStatus.Failed, message));
-                return new SetupOutcome(false, $"{change.Target}: {message}");
-            }
+        }
+        catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
+        {
+            log.LogWarning(error, "Switching the schedule on failed");
+            return new SetupOutcome(false, $"{name}: {Say(error)}");
         }
 
         return new SetupOutcome(true, "");
     }
+
+    // A schedule is created switched off, and switched on only after the tests pass.
+    private Task CreateSchedulePartAsync(
+        SubscriptionInfo subscription,
+        string accountId,
+        ScheduleRequest request,
+        SetupChange change,
+        CancellationToken cancellationToken)
+    {
+        var time = change.Detail == "Up" ? request.UpTime : request.DownTime;
+        return Put(subscription, $"{accountId}/schedules/{change.Reference}?{Api}", new
+        {
+            name = change.Reference,
+            properties = new
+            {
+                startTime = ScheduleTimes.Format(FirstStart(time, request.TimeZone)),
+                frequency = "Week",
+                interval = 1,
+                timeZone = request.TimeZone,
+                isEnabled = false,
+                advancedSchedule = new { weekDays = request.Days.Select(d => d.ToString()).ToArray() },
+            },
+        }, cancellationToken);
+    }
+
+    private Task CreateLinkAsync(
+        SubscriptionInfo subscription,
+        string accountId,
+        ScheduleRequest request,
+        SetupChange change,
+        CancellationToken cancellationToken) =>
+        Put(subscription, $"{accountId}/jobSchedules/{Guid.NewGuid()}?{Api}", new
+        {
+            properties = new
+            {
+                schedule = new { name = change.Reference },
+                runbook = new { name = SetupPlanner.RunbookName },
+                parameters = new Dictionary<string, string>
+                {
+                    ["Direction"] = change.Detail,
+                    ["Schedule"] = request.Name,
+                },
+            },
+        }, cancellationToken);
 
     /// <summary>The next time of day in the schedule's zone that is at least ten minutes away.</summary>
     public DateTimeOffset FirstStart(TimeOnly time, string timeZone) => ScheduleTimes.FirstStart(_now(), time, timeZone);

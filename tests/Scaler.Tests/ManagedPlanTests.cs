@@ -263,9 +263,10 @@ public sealed class ManagedPlanTests
         Assert.Contains(model.Rows, r => r.Title.StartsWith("Application list") && r.StateText == "To update");
         Assert.Contains(model.Rows, r => r.Title == "Schedule office-up" && r.StateText == "Exists");
         Assert.Equal(3, model.Step);
-        Assert.True(model.ScheduleEnabled);
-        Assert.Contains("already exists", model.EnableResult);
-        Assert.False(model.CanEnable);
+        // Nothing to create: the schedule stays as it is, and Done waits only for the apply.
+        Assert.False(model.NeedsSchedule);
+        Assert.False(model.CanChangeSwitch);
+        Assert.False(model.CanFinish);
     }
 
     [Fact]
@@ -410,7 +411,8 @@ public sealed class SetupMissingScheduleTests
 
         Assert.Equal(2, model.Step);
         Assert.Empty(model.Blockers);
-        Assert.Contains(model.Rows, r => r.Title == "Schedule weekday-up" && r.StateText == "After the tests");
+        Assert.Contains(model.Rows, r => r.Title == "Schedule weekday-up" && r.StateText == "To create");
+        Assert.True(model.BuildRequest().Schedule.IsNew);
         Assert.True(model.BuildRequest().Schedule.IsNew);
     }
 

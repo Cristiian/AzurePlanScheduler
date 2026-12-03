@@ -32,6 +32,9 @@
                     <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                         <StackPanel>
                             <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="{Binding SecondCommandText}" Style="{StaticResource RowButton}"
+                                        Command="{Binding SecondCommand}" Margin="8,0,0,0"
+                                        Visibility="{Binding HasSecondCommand, Converter={StaticResource BoolToVisibility}}" />
                                 <Button DockPanel.Dock="Right" Content="{Binding CommandText}" Style="{StaticResource RowButton}"
                                         Command="{Binding Command}"
                                         Visibility="{Binding HasCommand, Converter={StaticResource BoolToVisibility}}" />

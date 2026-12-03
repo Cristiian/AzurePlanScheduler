@@ -99,7 +99,7 @@ public sealed class ScheduleMoveTests
         var plan = SetupPlanner.Build(Request("fresh", true, true), State(Apps(Entry("plan", "old"))));
 
         Assert.True(plan.CanApply);
-        Assert.Equal(4, plan.Later.Count());
+        Assert.Equal(4, plan.Changes.Count(c => c.Kind is ChangeKind.Schedule or ChangeKind.ScheduleLink && c.State == ChangeState.Create));
         Assert.NotNull(StateOf(plan, ChangeKind.ScheduleOff));
     }
 

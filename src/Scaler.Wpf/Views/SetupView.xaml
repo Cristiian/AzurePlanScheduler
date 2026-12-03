@@ -246,7 +246,7 @@
                 <StackPanel>
                     <TextBlock Text="Apply and test" FontSize="15" FontWeight="SemiBold" />
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
-                               Text="Each step shows its result. Enable the schedule only after both tests pass." />
+                               Text="Each step shows its result. The schedule is created switched off with the other changes; after both tests pass it can be switched on." />
                     <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -275,16 +275,16 @@
                                 Command="{Binding TestUpCommand}" IsEnabled="{Binding CanTestUp}" />
                         <Button Content="Test scale down" Style="{StaticResource OutlineButton}" Margin="0,0,10,8"
                                 Command="{Binding TestDownCommand}" IsEnabled="{Binding CanTestDown}" />
-                        <Button Content="Enable schedule" Style="{StaticResource OutlineButton}" Margin="0,0,10,8"
-                                Command="{Binding EnableScheduleCommand}" IsEnabled="{Binding CanEnable}" />
                     </WrapPanel>
+                    <CheckBox Content="Switch the schedule on once both tests pass" IsChecked="{Binding SwitchOn}"
+                              IsEnabled="{Binding CanChangeSwitch}" Margin="0,4,0,0" />
                     <TextBlock Style="{StaticResource OptionalNote}" TextWrapping="Wrap"
-                               Text="Done turns on once the schedule is enabled. To leave sooner, use Back at the top: what was already applied stays in Azure." />
+                               Text="Leave it unticked to keep the schedule off and switch it on later. Done turns on once both tests have passed. To leave sooner, use Back at the top: what was already applied stays in Azure." />
                     <TextBlock Text="{Binding UpResult}" TextWrapping="Wrap" Style="{StaticResource OptionalText}"
                                AutomationProperties.LiveSetting="Polite" />
                     <TextBlock Text="{Binding DownResult}" TextWrapping="Wrap" Style="{StaticResource OptionalText}"
                                AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock Text="{Binding EnableResult}" TextWrapping="Wrap" Style="{StaticResource OptionalText}"
+                    <TextBlock Text="{Binding ScheduleResult}" TextWrapping="Wrap" Style="{StaticResource OptionalText}"
                                AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
             </Border>

@@ -23,6 +23,9 @@ public abstract class AutomationPageViewModel : SectionsPageViewModel
         _automation.Changed += (_, _) => Rebuild();
     }
 
+    /// <summary>The last thing an action on this screen could not do; kept across re-reads, cleared by the next action.</summary>
+    protected string? ActionProblem { get; set; }
+
     protected abstract string NothingFound { get; }
 
     protected abstract IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts);
@@ -38,7 +41,7 @@ public abstract class AutomationPageViewModel : SectionsPageViewModel
         var accounts = _automation.Accounts;
         IsLoading = _inventory.IsLoading || _automation.IsLoading;
         Sections = [.. Build(accounts)];
-        Problems = [.. accounts.SelectMany(a => a.Problems)];
+        Problems = [.. accounts.SelectMany(a => a.Problems), .. ActionProblem is null ? [] : new[] { ActionProblem }];
         EmptyText = IsLoading ? "Reading…"
             : _automation.LastRefresh is null ? "Not read yet."
             : accounts.Count == 0 ? "No Automation account was found in your subscriptions."
@@ -57,7 +60,8 @@ public sealed class SchedulesViewModel(
     IScheduleEditor? editor = null,
     IConfirmService? confirm = null,
     ILoggerFactory? loggers = null,
-    IScheduleCreator? creator = null)
+    IScheduleCreator? creator = null,
+    IScheduleDeleter? deleter = null)
     : AutomationPageViewModel("Schedules", inventory, automation)
 {
     private readonly AutomationStore _automation = automation;
@@ -68,6 +72,30 @@ public sealed class SchedulesViewModel(
             ? new ScheduleNewViewModel(
                 _automation, creator, confirm, navigator, (loggers ?? NullLoggerFactory.Instance).CreateLogger<ScheduleNewViewModel>())
             : null;
+
+    private async Task DeleteAsync(AutomationDetails account, string schedule, IScheduleDeleter deleter, IConfirmService ask)
+    {
+        ActionProblem = null;
+        if (!ask.Confirm(
+                "Delete the schedule?",
+                $"This deletes {schedule}-up and {schedule}-down from {account.Reference.Account.Name}, with their links to the runbook. "
+                + $"No plan is on it.{Environment.NewLine}{Environment.NewLine}This cannot be undone."))
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Run(() => deleter.DeleteAsync(account, schedule));
+        }
+        catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
+        {
+            ActionProblem = $"The schedule '{schedule}' could not be deleted: "
+                + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
+        }
+
+        await _automation.RefreshAsync();
+    }
 
     private RelayCommand? _newCommand;
 
@@ -143,7 +171,12 @@ public sealed class SchedulesViewModel(
                     account, group.Name, editor, _automation, confirm, navigator,
                     (loggers ?? NullLoggerFactory.Instance).CreateLogger<ScheduleEditViewModel>())))
                 : null,
-            "Edit");
+            "Edit",
+            // Only a schedule with no plan and nothing else running on it can be deleted.
+            deleter is not null && confirm is not null && ScheduleDeleter.Problem(account, group.Name) is null
+                ? new AsyncRelayCommand(() => DeleteAsync(account, group.Name, deleter, confirm))
+                : null,
+            "Delete");
     }
 
     private static string Days(ScheduleInfo schedule)

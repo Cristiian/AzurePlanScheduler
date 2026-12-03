@@ -60,8 +60,7 @@ public sealed partial class ChangeRow(SetupChange change) : ObservableObject
     {
         ChangeState.Create => "To create",
         ChangeState.Update => "To update",
-        ChangeState.Exists => "Exists",
-        _ => "After the tests",
+        _ => "Exists",
     };
 
     public string Note => Change.Note;
@@ -507,20 +506,19 @@ public sealed partial class SetupViewModel : PageViewModel
     private string _costText = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanTestUp), nameof(CanEnable))]
+    [NotifyPropertyChangedFor(nameof(CanTestUp), nameof(CanChangeSwitch))]
     private bool _applied;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanTestDown), nameof(CanEnable))]
+    [NotifyPropertyChangedFor(nameof(CanTestDown))]
     private bool _upPassed;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanEnable))]
     private bool _downPassed;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanApplyChanges), nameof(CanTestUp), nameof(CanTestDown), nameof(CanEnable), nameof(CanFinish))]
-    private bool _scheduleEnabled;
+    [NotifyPropertyChangedFor(nameof(CanApplyChanges), nameof(CanTestUp), nameof(CanTestDown), nameof(CanChangeSwitch), nameof(CanFinish))]
+    private bool _scheduleDone;
 
     [ObservableProperty]
     private string _upResult = "";
@@ -529,7 +527,16 @@ public sealed partial class SetupViewModel : PageViewModel
     private string _downResult = "";
 
     [ObservableProperty]
-    private string _enableResult = "";
+    private string _scheduleResult = "";
+
+    /// <summary>Whether the schedule is switched on once both tests pass. It is created off either way.</summary>
+    [ObservableProperty]
+    private bool _switchOn = true;
+
+    /// <summary>True when this setup creates the schedule; false when it already exists and stays as it is.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChangeSwitch))]
+    private bool _needsSchedule;
 
     public bool CanApplyChanges => !Applied && !IsBusy;
 
@@ -537,10 +544,10 @@ public sealed partial class SetupViewModel : PageViewModel
 
     public bool CanTestDown => UpPassed && !DownPassed && !IsBusy;
 
-    public bool CanEnable => UpPassed && DownPassed && !ScheduleEnabled && !IsBusy;
+    public bool CanChangeSwitch => NeedsSchedule && !ScheduleDone && !IsBusy;
 
-    /// <summary>Done is for when the setup is complete: the schedule is on. Back, at the top, leaves earlier.</summary>
-    public bool CanFinish => ScheduleEnabled && !IsBusy;
+    /// <summary>Done is for when the setup is complete: the tests passed and the schedule is on or left off as chosen. Back, at the top, leaves earlier.</summary>
+    public bool CanFinish => ScheduleDone && !IsBusy;
 
     partial void OnIsBusyChanged(bool value) =>
         OnPropertyChanged(string.Empty);
@@ -924,12 +931,9 @@ public sealed partial class SetupViewModel : PageViewModel
                 if (_confirmation is not null)
                 {
                     Step = 3;
-                    if (!_confirmation.Plan.Later.Any())
-                    {
-                        // Reconfiguring: the schedule is there already and stays as it is.
-                        ScheduleEnabled = true;
-                        EnableResult = "The schedule already exists and is not changed.";
-                    }
+
+                    // A schedule that exists already stays as it is: nothing to switch on after the tests.
+                    NeedsSchedule = _confirmation.Plan.Changes.Any(c => c.Kind == ChangeKind.Schedule && c.State == ChangeState.Create);
                 }
 
                 break;
@@ -1019,10 +1023,17 @@ public sealed partial class SetupViewModel : PageViewModel
             }
 
             Applied = outcome.Succeeded;
+            if (outcome.Succeeded && !NeedsSchedule)
+            {
+                ScheduleDone = true;
+                ScheduleResult = "The schedule already exists and is not changed.";
+            }
 
             // A step that failed may still have written the ones before it.
             ReportChange();
-            Status = outcome.Succeeded ? "The changes are in place. Next, test the scaling." : $"Stopped: {outcome.Message}";
+            Status = outcome.Succeeded
+                ? (NeedsSchedule ? "The changes are in place; the schedule was created switched off. Next, test the scaling." : "The changes are in place. Next, test the scaling.")
+                : $"Stopped: {outcome.Message}";
         }
         finally
         {
@@ -1078,6 +1089,7 @@ public sealed partial class SetupViewModel : PageViewModel
 
         IsBusy = true;
         var line = direction == "Up" ? "UpResult" : "DownResult";
+        var both = false;
         SetResult(direction, "Running the runbook… this takes a minute or two.");
         try
         {
@@ -1098,6 +1110,7 @@ public sealed partial class SetupViewModel : PageViewModel
 
             // The test really scaled the plan.
             ReportChange();
+            both = UpPassed && DownPassed;
         }
         catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
         {
@@ -1108,6 +1121,11 @@ public sealed partial class SetupViewModel : PageViewModel
         {
             IsBusy = false;
             OnPropertyChanged(string.Empty);
+        }
+
+        if (both)
+        {
+            await AfterTestsAsync();
         }
     }
 
@@ -1123,21 +1141,35 @@ public sealed partial class SetupViewModel : PageViewModel
         }
     }
 
-    [RelayCommand]
-    private async Task EnableScheduleAsync()
+    /// <summary>
+    /// What follows two passed tests: the schedule, created off with the other changes, is switched
+    /// on if the box is ticked and the person agrees. Either way the setup is then complete.
+    /// </summary>
+    public async Task AfterTestsAsync()
     {
-        if (_confirmation is not { } confirmation)
+        if (_confirmation is not { } confirmation || ScheduleDone)
         {
             return;
         }
 
         var schedule = confirmation.Plan.Request.Schedule;
-        if (!_confirm.Confirm(
-                "Enable the schedule?",
-                $"From now on {_app.PlanName} scales up at {schedule.UpTime:HH\\:mm} and down at {schedule.DownTime:HH\\:mm} "
-                + $"({schedule.TimeZone}) on the schedule '{schedule.Name}'.{Environment.NewLine}{Environment.NewLine}"
-                + CostNotice))
+        const string Off = "The schedule is off. Switch it on with Enable on the Resources screen.";
+        if (!NeedsSchedule || !SwitchOn)
         {
+            ScheduleDone = true;
+            ScheduleResult = NeedsSchedule ? Off : "The schedule already exists and is not changed.";
+            return;
+        }
+
+        var up = schedule.UpTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var down = schedule.DownTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+        if (!_confirm.Confirm(
+                "Switch the schedule on?",
+                $"Both tests passed. From now on {_app.PlanName} scales up at {up} and down at {down} ({schedule.TimeZone}) on the schedule '{schedule.Name}'."
+                + $"{Environment.NewLine}{Environment.NewLine}{CostNotice}"))
+        {
+            ScheduleDone = true;
+            ScheduleResult = Off;
             return;
         }
 
@@ -1145,13 +1177,18 @@ public sealed partial class SetupViewModel : PageViewModel
         try
         {
             var request = confirmation.Plan.Request;
-            var outcome = await Task.Run(() => _applier.EnableScheduleAsync(
+            var outcome = await Task.Run(() => _applier.SwitchScheduleOnAsync(
                 confirmation, SubscriptionFor(request.Automation.SubscriptionId)));
-            ScheduleEnabled = outcome.Succeeded;
+            ScheduleDone = outcome.Succeeded;
             ReportChange();
-            EnableResult = outcome.Succeeded
-                ? "The schedule is on. Check tomorrow's first runs on the Schedules screen."
-                : $"Stopped: {outcome.Message}";
+            ScheduleResult = outcome.Succeeded
+                ? "The schedule is on. Check the first runs on the Schedules screen."
+                : $"Stopped: {outcome.Message}. The schedule stays off; switch it on with Enable on the Resources screen.";
+            if (!outcome.Succeeded)
+            {
+                // The setup itself is complete: only the switch failed.
+                ScheduleDone = true;
+            }
         }
         finally
         {
