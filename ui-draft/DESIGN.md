@@ -565,6 +565,7 @@ provided by `Azure.Identity`.
 | `SetupConfirmation` | The person's yes to one plan without blockers; the applier takes nothing else | No |
 | `SetupApplier` | Applies the confirmed plan in order and stops at the first failure; starts a test job and reads its result line; creates the schedule and its links with the rest, switched off, and switches it on only when asked after both tests passed | Yes, through `ArmWriter` |
 | `ScalerAppsFile` | Reads and writes the `ScalerApps` variable: adds or replaces one plan and keeps everything else | No |
+| `AutomationRemover` | Takes one plan out: its `ScalerApps` entry, its schedule when it was the last plan on it, and the roles on the plan and its apps. The roles stay, and the question says so, while the account has a schedule linked to any other runbook (switched off or not), since the identity is shared | Yes, through `ArmWriter` |
 
 Rules it keeps: a plan belongs to one schedule; every app on the plan is listed; a schedule that
 another runbook already runs is a blocker; a version 1 variable is a blocker (production moves in

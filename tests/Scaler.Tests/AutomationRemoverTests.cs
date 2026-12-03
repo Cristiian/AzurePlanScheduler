@@ -33,7 +33,14 @@ public sealed class AutomationRemoverTests
 
     private static ManagedPlan Managed(PlanEntry entry) => new(entry.Key, entry.Schedule, 2, entry);
 
-    private static FakeArm Reader(string apps) => new FakeArm()
+    private static string Scheduled(params string[] runbooks) =>
+        JsonSerializer.Serialize(new
+        {
+            value = runbooks.Select((r, i) => new { properties = new { jobScheduleId = $"l{i}", schedule = new { name = $"s{i}" }, runbook = new { name = r } } }),
+        });
+
+    private static FakeArm Reader(string apps, params string[] otherRunbooks) => new FakeArm()
+        .Answer($"{Root}/jobSchedules", Scheduled(["Scale-Resources", "Scale-Resources", .. otherRunbooks]))
         .Answer($"{Root}/variables/ScalerApps", "{\"properties\":{\"value\":" + JsonSerializer.Serialize(JsonSerializer.Serialize(apps)) + "}}")
         .Answer($"{PlanScope}/providers/Microsoft.Authorization/roleAssignments", """
             {"value":[
@@ -111,6 +118,30 @@ public sealed class AutomationRemoverTests
 
         Assert.Equal(["/x/plan-role?api-version=2022-04-01", "/x/site-role?api-version=2022-04-01"], roles.Select(r => r.Path));
         Assert.Equal(["Role: Web Plan Contributor on plan", "Role: Website Contributor on app-a"], roles.Select(r => r.Title));
+        Assert.Empty(plan.KeptRolesNote);
+    }
+
+    [Fact]
+    public async Task The_roles_stay_while_another_runbook_is_scheduled_in_the_account()
+    {
+        var entry = Entry();
+        var plan = await Plan(Reader(Apps(entry), "Scale-AppServicePlan", "Scale-AppServicePlan"), Account(Managed(entry)), Managed(entry));
+
+        Assert.DoesNotContain(plan.Steps, s => s.Kind == RemovalKind.Role);
+        // Everything of the app's own still goes.
+        Assert.Contains(plan.Steps, s => s.Kind == RemovalKind.AppsVariable);
+        Assert.Equal(2, plan.Steps.Count(s => s.Kind == RemovalKind.Schedule));
+        Assert.Contains("Web Plan Contributor on plan, Website Contributor on app-a", plan.KeptRolesNote);
+        Assert.Contains("a schedule for Scale-AppServicePlan, which", plan.KeptRolesNote);
+    }
+
+    [Fact]
+    public async Task A_plan_that_cannot_tell_what_else_is_scheduled_is_not_made()
+    {
+        var entry = Entry();
+        var reader = Reader(Apps(entry)).Fail($"{Root}/jobSchedules", new ArmRequestException(403, "AuthorizationFailed", "no"));
+
+        await Assert.ThrowsAsync<ArmRequestException>(() => Plan(reader, Account(Managed(entry)), Managed(entry)));
     }
 
     [Fact]
@@ -175,12 +206,14 @@ public sealed class AutomationRemoverTests
 
         public Exception? PlanFailure { get; set; }
 
+        public string KeptRolesNote { get; set; } = "";
+
         public SetupOutcome Outcome { get; set; } = new(true, "");
 
         public Task<RemovalPlan> PlanAsync(AutomationDetails account, ManagedPlan plan, SubscriptionInfo planSubscription, CancellationToken cancellationToken = default) =>
             PlanFailure is not null
                 ? Task.FromException<RemovalPlan>(PlanFailure)
-                : Task.FromResult(new RemovalPlan(plan, account, [new RemovalStep(RemovalKind.Role, "Role: Web Plan Contributor on plan", "/x", planSubscription)], "{}", true));
+                : Task.FromResult(new RemovalPlan(plan, account, [new RemovalStep(RemovalKind.Role, "Role: Web Plan Contributor on plan", "/x", planSubscription)], "{}", true, KeptRolesNote));
 
         public Task<SetupOutcome> RemoveAsync(RemovalPlan plan, CancellationToken cancellationToken = default)
         {
@@ -239,6 +272,17 @@ public sealed class AutomationRemoverTests
         await model.RemoveAutomationCommand.ExecuteAsync(row);
 
         Assert.NotNull(remover.Removed);
+    }
+
+    [Fact]
+    public async Task The_question_says_which_roles_stay()
+    {
+        var (model, remover, confirm) = await Rig();
+        remover.KeptRolesNote = "These roles stay: Web Plan Contributor on plan.";
+
+        await model.RemoveAutomationCommand.ExecuteAsync(model.Apps.First(a => a.App.SubscriptionId == "sub-1"));
+
+        Assert.Contains("These roles stay", Assert.Single(confirm.Asked));
     }
 
     [Fact]

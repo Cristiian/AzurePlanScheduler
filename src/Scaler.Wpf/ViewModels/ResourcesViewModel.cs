@@ -285,7 +285,8 @@ public sealed partial class ResourcesViewModel : PageViewModel
                 ? $"The plan stays on {row.App.Tier} and nothing scales it back down. "
                 : $"The plan stays on {row.App.Tier}. ")
             + "The Automation account stays, and can be reused."
-            + (removal.LastOnSchedule ? "" : $"{Environment.NewLine}The schedule '{plan.Schedule}' stays: other plans use it.");
+            + (removal.LastOnSchedule ? "" : $"{Environment.NewLine}The schedule '{plan.Schedule}' stays: other plans use it.")
+            + (removal.KeptRolesNote.Length == 0 ? "" : $"{Environment.NewLine}{Environment.NewLine}{removal.KeptRolesNote}");
         if (!confirm.Confirm("Remove the automation?", message))
         {
             return;

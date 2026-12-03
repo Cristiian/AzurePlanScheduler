@@ -19,12 +19,14 @@ public sealed record RemovalStep(RemovalKind Kind, string Title, string Path, Su
 /// <summary>What removing one plan from the app's automation would change.</summary>
 /// <param name="AppsJson">The new value of <c>ScalerApps</c>, without the plan.</param>
 /// <param name="LastOnSchedule">True when no other plan uses the schedule, so it goes too.</param>
+/// <param name="KeptRolesNote">Which roles are left in place and why; empty when none is.</param>
 public sealed record RemovalPlan(
     ManagedPlan Plan,
     AutomationDetails Account,
     IReadOnlyList<RemovalStep> Steps,
     string AppsJson,
-    bool LastOnSchedule);
+    bool LastOnSchedule,
+    string KeptRolesNote = "");
 
 public interface IAutomationRemover
 {
@@ -90,6 +92,7 @@ public sealed class AutomationRemover(IArmRest reader, IArmWriter writer, ILogge
         steps.Add(new(RemovalKind.AppsVariable, "Remove the plan from the application list (ScalerApps)", $"{accountId}/variables/ScalerApps?{Api}", automation));
 
         // Only what the app granted: the plan and app roles of this identity, on exactly those resources.
+        var keptNote = "";
         if (!string.IsNullOrEmpty(account.PrincipalId))
         {
             var planScope = $"/subscriptions/{entry.SubscriptionId}/resourceGroups/{entry.ResourceGroup}/providers/Microsoft.Web/serverfarms/{entry.Plan}";
@@ -100,6 +103,7 @@ public sealed class AutomationRemover(IArmRest reader, IArmWriter writer, ILogge
                 $"Website Contributor on {s.Name}")));
             var held = await RoleAssignmentReader.ReadAsync(
                 reader, planSubscription, account.PrincipalId, wanted.Select(w => w.Scope), cancellationToken).ConfigureAwait(false);
+            var granted = new List<(string Name, RemovalStep Step)>();
             foreach (var (scope, role, name) in wanted)
             {
                 foreach (var assignment in held.Where(h =>
@@ -107,12 +111,39 @@ public sealed class AutomationRemover(IArmRest reader, IArmWriter writer, ILogge
                     && h.Scope.Equals(scope, StringComparison.OrdinalIgnoreCase)
                     && h.RoleId.EndsWith(role, StringComparison.OrdinalIgnoreCase)))
                 {
-                    steps.Add(new(RemovalKind.Role, $"Role: {name}", $"{assignment.Id}?{RoleApi}", planSubscription));
+                    granted.Add((name, new(RemovalKind.Role, $"Role: {name}", $"{assignment.Id}?{RoleApi}", planSubscription)));
                 }
+            }
+
+            // The identity belongs to the account, so another scheduled runbook may live on the same roles.
+            var runbooks = granted.Count > 0
+                ? await OtherRunbooksAsync(automation, accountId, cancellationToken).ConfigureAwait(false)
+                : [];
+            if (runbooks.Count == 0)
+            {
+                steps.AddRange(granted.Select(g => g.Step));
+            }
+            else
+            {
+                keptNote = $"These roles stay: {string.Join(", ", granted.Select(g => g.Name))}. "
+                    + $"This account also has a schedule for {string.Join(", ", runbooks)}, which may need them. "
+                    + "When nothing needs them, remove them in the Azure portal, under Access control (IAM).";
             }
         }
 
-        return new RemovalPlan(plan, account, steps, appsJson, last);
+        return new RemovalPlan(plan, account, steps, appsJson, last, keptNote);
+    }
+
+    // Read now, and a failure stops the removal: a list that is old or could not be read
+    // must not look like "nothing else is scheduled". A switched-off schedule counts too.
+    private async Task<IReadOnlyList<string>> OtherRunbooksAsync(SubscriptionInfo subscription, string accountId, CancellationToken cancellationToken)
+    {
+        var links = await reader.ListAsync(subscription, $"{accountId}/jobSchedules?{Api}", cancellationToken).ConfigureAwait(false);
+        return [.. links
+            .Select(l => AutomationParser.Link(l).RunbookName)
+            .Where(n => !n.Equals(SetupPlanner.RunbookName, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)];
     }
 
     public async Task<SetupOutcome> RemoveAsync(RemovalPlan plan, CancellationToken cancellationToken = default)

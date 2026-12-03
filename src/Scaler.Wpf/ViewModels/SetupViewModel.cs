@@ -702,7 +702,7 @@ public sealed partial class SetupViewModel : PageViewModel
             ScheduleName = entry.Schedule;
             ScheduleNameLocked = true;
             ScheduleNote = $"The schedule '{entry.Schedule}' of this plan has not been created in the account yet "
-                + $"({entry.Schedule}-up and {entry.Schedule}-down). Set its days and times; it is created after the tests.";
+                + $"({entry.Schedule}-up and {entry.Schedule}-down). Set its days and times; it is created switched off with the other changes.";
         }
 
         SelectedUp = Choice(_upChoices, entry.Up, nameof(UpChoices));

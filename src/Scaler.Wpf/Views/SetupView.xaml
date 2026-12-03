@@ -248,7 +248,7 @@
                         <TextBlock Text="{Binding CurrentTierNote, Mode=OneWay}" TextWrapping="Wrap" />
                     </Border>
                     <TextBlock Style="{StaticResource OptionalNote}" TextWrapping="Wrap"
-                               Text="The next step applies these changes, then runs the runbook once up and once down. Those test runs really scale the plan. The schedule itself is created last, only after both tests pass." />
+                               Text="The next step applies these changes, then runs the runbook once up and once down. Those test runs really scale the plan. A new schedule is created switched off with the other changes, and can be switched on only after both tests pass." />
                 </StackPanel>
             </Border>
         </StackPanel>

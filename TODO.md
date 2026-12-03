@@ -243,10 +243,18 @@ since 2026-12-02.)
 - [x] Remove a resource: delete the roles the app granted (**Remove** on a Resources
       row: the plan leaves `ScalerApps`, the roles the app granted are deleted, and the
       schedule goes with its last plan; run against Azure on a test app on 2026-12-02.
-      The Automation account, the plan's tier and its `ScalerState` entry stay)
+      The Automation account, the plan's tier and its `ScalerState` entry stay. Since
+      2026-12-03 the roles also stay while another runbook is scheduled in the
+      account; the question for that case was checked on the production account on
+      2026-12-03 and answered No, so the removal itself is covered by tests only)
 - [ ] [Azure] Move the production account: new runbook and variable, new schedules,
-      remove the old two
-- [ ] Check that only one set of schedules runs
+      remove the old two (moved on 2026-12-03: set up with the app, both test jobs
+      passed, old schedules switched off and new ones on. The site answered 503 for a
+      few minutes after the two tests, run about a minute apart, then recovered. The
+      old runbook and its switched-off schedules stay for rollback until one good week)
+- [ ] Check that only one set of schedules runs (the schedules were read on
+      2026-12-03 and only the new ones were on; confirm with the job list after the
+      first runs)
 
 **Done when:** production runs on version 2 for one full week without failures.
 
