@@ -507,6 +507,25 @@ resources of one run with the same recipients into one message (free sender doma
 change the result of the scaling. The role the identity needs is unconfirmed; test
 it first.
 
+**Read on 2026-12-03** (Microsoft's documentation, and the role list of a test
+subscription); nothing has been sent yet:
+
+| Subject | Finding |
+|---|---|
+| Price | 0.00025 USD per email plus 0.00012 USD per MB, called illustrative on the pricing page; no monthly fee is mentioned. Setting up an email domain is free |
+| Resources | Provider `Microsoft.Communication`; an Email Communication Service with the `AzureManagedDomain` domain; a Communication Services resource that lists it in `linkedDomains`. Location `Global`; the only data location the pages use is `United States` |
+| Sender | `donotreply@<guid>.azurecomm.net`; the user name cannot be changed on an Azure domain |
+| Limits (Azure domain) | 5 a minute and 10 an hour per subscription, not raisable; 50 recipients and 10 MB a message |
+| Send | `POST {endpoint}/emails:send?api-version=2025-09-01`, answered 202 with an `Operation-Location` to poll |
+| Token | Scope `https://communication.azure.com//.default`, from the source of the JavaScript and Python libraries; no documentation page read states it |
+| Role | No built-in role was found that only sends. `Communication and Email Service Owner` also deletes and reads keys. The SMTP page documents a custom role with `CommunicationServices/Read`, `CommunicationServices/Write` and `EmailServices/write`; whether the REST send needs all three is untested |
+
+Sources: <https://learn.microsoft.com/en-us/azure/communication-services/concepts/email-pricing>,
+<https://learn.microsoft.com/en-us/azure/communication-services/concepts/service-limits>,
+<https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/send-email-smtp/smtp-authentication>,
+<https://learn.microsoft.com/en-us/rest/api/communication/email/email/send>,
+<https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/connect-email-communication-resource>
+
 ## Backup alerts
 
 The metric alert filters by runbook and job status only, so it covers a whole

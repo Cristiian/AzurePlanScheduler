@@ -261,6 +261,18 @@ since 2026-12-02.)
 ## Phase 7: Email per resource
 
 - [ ] Confirm the role needed to send with a managed identity, and the price
+      (price and documentation read on 2026-12-03, see "Email per resource" in
+      `ui-draft/DESIGN.md`; the role still needs the live test below)
+- [ ] [Azure] Live test on the test account, put off on 2026-12-03:
+      1. Register the `Microsoft.Communication` provider in its subscription
+      2. Create an Email Communication Service with the free Azure domain
+      3. Create a Communication Services resource linked to that domain
+      4. Create a custom role `Scaler Email Sender` and give it to the identity of
+         the test Automation account on the Communication Services resource only:
+         `CommunicationServices/Read` and `/Write`; add `EmailServices/write` only
+         if sending is refused
+      5. Add a temporary runbook `Test-Email`, send one email to an address the
+         owner picks, then delete the runbook
 - [ ] [Azure] Create the email service and sender domain in each tenant
 - [ ] Runbook: success, failure and skipped; group by recipients
 - [ ] Respect sending limits; an email error never fails the scaling
@@ -296,12 +308,17 @@ since 2026-12-02.)
 
 Can start after phase 3 to ship a read-only preview.
 
-- [ ] Add `.github/workflows/release.yml`
-- [ ] **(you)** Create the `release` environment and tag rules
-- [ ] Pin actions to commit SHAs
+- [ ] Add `.github/workflows/release.yml` (added on 2026-12-03; its build steps
+      ran on one PC; tick after a manual run on GitHub)
+- [ ] **(you)** Create the `release` environment and tag rules, before the first
+      tag
+- [ ] Pin actions to commit SHAs (pinned on 2026-12-03; tick when both workflows
+      have run)
+- [ ] **(you)** Choose a license: the public repository has none
 - [ ] Test the main exe on a Windows PC without .NET, and the small one on a PC
       with the .NET 10 Desktop Runtime
-- [ ] User guide in the README, including how to verify a download
+- [ ] User guide in the README, including how to verify a download (written on
+      2026-12-03; the verify commands wait for the first release)
 - [ ] First release `v0.1.0`
 - [ ] Decide on code signing
 

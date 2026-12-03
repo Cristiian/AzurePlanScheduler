@@ -4,27 +4,123 @@ Cut Azure costs by scaling resources on a schedule: for example, keep an App
 Service plan on **Basic B1** during working hours and on **Free F1** at night and
 on weekends.
 
+Azure Automation runs the schedule in your own subscription. The Windows app sets
+it up and watches it, and does not need to be running.
+
 ## Status
 
 | Part | State |
 |---|---|
 | Azure Automation scaler for App Service (tier and Always On) | Working |
-| Deployment templates | CLI script previewed; not yet applied. PowerShell module and Bicep versions not run |
-| Windows desktop app (WPF, .NET 10) | Shows resources, their details, schedules, alerts and job usage. It reads only; creating schedules and changing resources are not built yet |
-| Release pipeline | Designed; not yet added |
+| Windows desktop app (WPF, .NET 10) | Shows resources, schedules, alerts and job usage; sets up, edits and removes App Service schedules; restarts, stops and scales on request; edits settings and backup alerts |
+| Deployment without the app | CLI script applied to a test account; PowerShell module and Bicep versions not run |
+| Release pipeline | Workflow added; no release published yet |
 
-## Planned app
+Still planned: Azure SQL databases in the DTU model, PostgreSQL and MySQL
+flexible servers (stop and start), and an email per resource. The app already
+lists those resources. Details: [design](ui-draft/DESIGN.md) and
+[mockup](ui-draft/mockup.html) (open the file in a browser).
 
-Manage schedules across several tenants and subscriptions:
+## User guide
 
-- App Service plans and apps, with settings.
-- Azure SQL databases in the DTU model (optional), restoring the previous service
-  level, DTU and maximum size.
-- PostgreSQL and MySQL flexible servers, scheduled stop and start (optional).
-- Schedules shared between resources, email per resource, usage and limits.
+### Download
 
-Details: [design](ui-draft/DESIGN.md) and [mockup](ui-draft/mockup.html) (open the
-file in a browser).
+Each release on the
+[Releases page](https://github.com/Cristiian/AzurePlanScheduler/releases) has two
+builds for 64-bit Windows. There is nothing to install: run the file.
+
+| File | Take it when |
+|---|---|
+| `AzurePlanScheduler-<version>-win-x64.exe` | Usual choice. Includes .NET |
+| `AzurePlanScheduler-<version>-win-x64-requires-dotnet.exe` | The PC already has the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
+
+### Verify a download
+
+The files are not code-signed, so Windows SmartScreen warns the first time.
+Verify the file before choosing **More info**, then **Run anyway**.
+
+Compare the file's hash with the one in the `.sha256` file of the same release:
+
+```powershell
+(Get-FileHash .\AzurePlanScheduler-<version>-win-x64.exe -Algorithm SHA256).Hash.ToLower()
+```
+
+The hash shows the download is complete. To also check that GitHub Actions built
+the file from this repository, use the [GitHub CLI](https://cli.github.com/):
+
+```powershell
+gh attestation verify .\AzurePlanScheduler-<version>-win-x64.exe -R Cristiian/AzurePlanScheduler
+```
+
+### Sign in
+
+The first start shows **Set up sign-in**; **Accounts** reaches it later. Each
+tenant picks its own method:
+
+| Method | Needs |
+|---|---|
+| Azure CLI session (default) | The [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli-windows) and `az login`, or the app's **Add an account** button |
+| Own app registration (optional) | A registration in the tenant. The app can create it through the CLI after asking, or you create it in the portal and paste its client ID. It has no secret |
+
+The app never asks for a password itself and stores no client secret. It acts
+with your own Azure roles:
+
+| To | You need |
+|---|---|
+| List and view | Read access, such as `Reader` |
+| Scale by hand or change settings | Write access, such as `Web Plan Contributor` and `Website Contributor` |
+| Create the Automation account | `Contributor` on its resource group |
+| Set up or remove a schedule | Also `Owner`, `User Access Administrator` or `Role Based Access Control Administrator`, to assign or delete roles. `Contributor` cannot |
+
+### Put an app on a schedule
+
+In **Resources**, press **Set up** on an App Service. Four steps:
+
+1. **Application:** use an Automation account or create one.
+2. **Schedule:** days, hours, time zone, the tier during and outside hours, and
+   what to do if the plan is found on another tier.
+3. **Review changes:** every change is listed. Nothing has been written yet.
+4. **Apply and test:** apply, then run one scale up and one scale down. **These
+   tests really scale the plan**, and the app may not answer for a few minutes.
+   The schedule is created switched off and can be switched on after both pass.
+
+Before you choose the tiers:
+
+- The tier belongs to the **plan**, so it affects every app on it.
+- Free F1 has no Always On, limits daily CPU time and does not allow some
+  features, such as custom domains. The first step lists what may block it.
+- A paid tier during hours costs more than staying on F1 all the time.
+- The plan and its apps must be in the same resource group.
+- Do not leave another scheduler acting on the same plan.
+
+### What it creates in Azure
+
+An Automation account (if you do not pick one) with a managed identity; the roles
+`Web Plan Contributor` on the plan and `Website Contributor` on each app for that
+identity; the variables `ScalerApps` and `ScalerState`; a PowerShell 7.6 runtime
+environment; the runbook `Scale-Resources`; and two schedules, `<name>-up` and
+`<name>-down`. Azure Automation may charge for job minutes beyond its free
+amount.
+
+### Afterwards
+
+| Screen or button | Use |
+|---|---|
+| Resources: **Reconfigure**, **Enable**, **Disable**, **Remove** | Change, pause or take out the schedule of an app. **Remove** keeps the plan's current tier and the Automation account |
+| An app's page | Run history, restart, stop, scale by hand, edit settings |
+| Schedules | New, edit and delete schedules |
+| Alerts | An Azure alert for failed jobs. A new email address must be verified with the code Azure sends |
+| Usage and limits | Job minutes per subscription, and limits per Automation account |
+
+Every change asks for confirmation first.
+
+### Files on your PC
+
+Settings, logs and the record of each browser sign-in are in
+`%LOCALAPPDATA%\AzurePlanScheduler`. Sign-in tokens are kept in the encrypted
+cache of the Azure Identity library, or by the Azure CLI. To remove the app,
+delete the exe and that folder; what it created in Azure stays until you remove
+it.
 
 ## Repository
 
@@ -43,9 +139,7 @@ Resource names in the guides and mockup (such as `my-app`) are examples.
 
 ## Build the app
 
-Needs Windows and the .NET 10 SDK. To read Azure, install the Azure CLI and run
-`az login`. A tenant can instead sign in with an app registration of its own;
-that is optional and chosen tenant by tenant.
+Needs Windows and the .NET 10 SDK.
 
 ```powershell
 dotnet test AzurePlanScheduler.slnx

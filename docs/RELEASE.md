@@ -1,8 +1,9 @@
 # Release pipeline design
 
 Builds `AzurePlanScheduler.exe` with GitHub Actions and publishes it as a GitHub
-Release, in two variants. `ci.yml` is in the repository; **`release.yml` is still
-design only** and is added in the release phase.
+Release, in two variants. Both workflows are in
+[`.github/workflows/`](../.github/workflows/); **`release.yml` has not run on
+GitHub yet**.
 
 ## Flow
 
@@ -42,10 +43,10 @@ self-contained build. Adding the Azure libraries (about 20 MB unpacked) is what
 grew the builds in phase 2. Later screens read through the app's own REST client
 and added little.
 
-| Build | Phase 1 | Phase 3 |
-|---|---|---|
-| Self-contained, English, compressed | 61.7 MB | 67.5 MB |
-| Needs the runtime | 0.8 MB | 23.9 MB |
+| Build | Phase 1 | Phase 3 | 2026-12-03 |
+|---|---|---|---|
+| Self-contained, English, compressed | 61.7 MB | 67.5 MB | 64.5 MB |
+| Needs the runtime | 0.8 MB | 23.9 MB | 23.2 MB |
 
 ## What the code must provide
 
@@ -54,153 +55,24 @@ and added little.
 - A `--smoke-test` argument: load the main window's dependencies without signing
   in, then exit with code 0, or non-zero on error.
 
-## `.github/workflows/ci.yml`
+## Workflows
 
-```yaml
-name: ci
-on:
-  pull_request:
-  push:
-    branches: [main]
-permissions:
-  contents: read
-jobs:
-  build:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-      - run: dotnet test AzurePlanScheduler.slnx -c Release
-```
+| File | Runs on | Does |
+|---|---|---|
+| `ci.yml` | push to `main`, pull requests | .NET tests and runbook tests |
+| `release.yml` | tag `v*`, or by hand | The flow above. Only a tag attests and drafts a release; the tagged commit must be on `main` |
 
-## `.github/workflows/release.yml`
-
-```yaml
-name: release
-on:
-  push:
-    tags: ['v*']
-  workflow_dispatch:
-permissions:
-  contents: read
-
-jobs:
-  build:
-    runs-on: windows-latest
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Resolve version
-        id: version
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            if ($env:GITHUB_REF_NAME -notmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') {
-              throw "Tag must look like v1.2.3 or v1.2.3-beta.1"
-            }
-            $version = $Matches[1]
-            git merge-base --is-ancestor $env:GITHUB_SHA origin/main
-            if ($LASTEXITCODE -ne 0) { throw 'The tagged commit is not on main' }
-          } else {
-            $version = "0.0.0-dev.$env:GITHUB_RUN_NUMBER"
-          }
-          "value=$version" >> $env:GITHUB_OUTPUT
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - run: dotnet test AzurePlanScheduler.slnx -c Release
-
-      - name: Publish both variants
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          $common = 'src/Scaler.Wpf/Scaler.Wpf.csproj', '-c', 'Release', '-r', 'win-x64',
-            '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
-            "-p:Version=$env:VERSION"
-
-          dotnet publish @common --self-contained true -p:EnableCompressionInSingleFile=true -o publish/standalone
-          if ($LASTEXITCODE -ne 0) { throw 'Self-contained publish failed' }
-
-          dotnet publish @common --self-contained false -o publish/requires-dotnet
-          if ($LASTEXITCODE -ne 0) { throw 'Runtime-dependent publish failed' }
-
-      - name: Smoke test
-        shell: pwsh
-        run: |
-          foreach ($variant in 'standalone', 'requires-dotnet') {
-            $p = Start-Process "publish/$variant/AzurePlanScheduler.exe" -ArgumentList '--smoke-test' -PassThru
-            $null = $p.Handle   # keeps ExitCode readable after the process ends
-            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "$variant smoke test timed out" }
-            if ($p.ExitCode -ne 0) { throw "$variant smoke test exit code $($p.ExitCode)" }
-          }
-
-      - name: Package
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          New-Item -ItemType Directory dist | Out-Null
-          $base = "AzurePlanScheduler-$env:VERSION-win-x64"
-          $files = @{ 'standalone' = "$base.exe"; 'requires-dotnet' = "$base-requires-dotnet.exe" }
-          foreach ($variant in $files.Keys) {
-            $name = $files[$variant]
-            Copy-Item "publish/$variant/AzurePlanScheduler.exe" "dist/$name"
-            $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
-            "$hash  $name" | Set-Content "dist/$name.sha256" -Encoding ascii
-          }
-
-      - uses: actions/attest@v4
-        if: github.ref_type == 'tag'
-        with:
-          subject-path: dist/*.exe
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: exe
-          path: dist/*
-          if-no-files-found: error
-
-  release:
-    if: github.ref_type == 'tag'
-    needs: build
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: exe
-          path: dist
-      - name: Create draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          extra=()
-          case "$TAG" in *-*) extra+=(--prerelease) ;; esac
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
-            --draft --verify-tag --generate-notes "${extra[@]}"
-```
+Each action is pinned to a full commit SHA, with the version in a comment. To
+update one, take the commit of its new release tag and change both.
 
 ## Repository settings (set once, on GitHub)
 
-- Environment `release` with a required reviewer.
+- Environment `release` with a required reviewer. **Create it before the first
+  tag:** GitHub creates a missing environment on first use, with no reviewer.
 - Ruleset on tags `v*`: only maintainers create them; no updates or deletions.
 - Secret scanning with push protection.
-- Before the first real release, pin each action to a full commit SHA and let
-  Dependabot propose updates.
+- Dependabot for the actions is not set up: it opens pull requests, and this
+  repository does not use them.
 
 ## Releasing
 
@@ -239,14 +111,15 @@ signing step between **Smoke test** and **Package**.
 
 ## Not yet tested
 
-Neither workflow has run on GitHub. The publish, smoke test and package steps
-have run on one PC that has the .NET runtime. Check the action versions again
-when adding `release.yml`, test the main exe on a Windows PC without .NET, and
-the small one on a PC with only the Desktop Runtime.
+`ci.yml` runs on GitHub. `release.yml` has not. On 2026-12-03 its publish, smoke
+test and package steps ran on one PC that has the .NET runtime, and both hashes
+matched. Still to test: a manual run on GitHub, a tagged run with the attestation
+and the draft, the main exe on a Windows PC without .NET, and the small one on a
+PC with only the Desktop Runtime.
 
 ## Sources
 
-Read on 30 November 2026.
+Read on 30 November 2026; the actions' releases again on 3 December 2026.
 
 - <https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview>
 - <https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/incompatibilities>
@@ -254,4 +127,4 @@ Read on 30 November 2026.
 - <https://docs.github.com/en/billing/concepts/product-billing/github-actions>
 - <https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations>
 - Action releases: <https://github.com/actions/checkout/releases> and the matching
-  pages of `setup-dotnet`, `upload-artifact` and `download-artifact`
+  pages of `setup-dotnet`, `attest`, `upload-artifact` and `download-artifact`
