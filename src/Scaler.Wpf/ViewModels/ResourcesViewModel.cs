@@ -24,6 +24,11 @@ public sealed record AppRow(
     ScheduleState Schedule = ScheduleState.NotCreated,
     string? ListedBy = null)
 {
+    /// <summary>The tier the plan is on now, marked when it is neither of its schedule's two.</summary>
+    public string TierText => Managed is { Version: 2, Entry: { } entry } && OtherTierNote.Applies(App.Tier, entry.Up.Sku, entry.Down.Sku)
+        ? $"{App.Tier} (not the schedule's)"
+        : App.Tier;
+
     /// <summary>True when more than one account lists the plan: two schedulers could act on it.</summary>
     public bool Conflict => ListedBy is not null;
 

@@ -199,6 +199,10 @@
                             Visibility="{Binding HasCostNotice, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding CostNotice}" TextWrapping="Wrap" />
                     </Border>
+                    <Border Style="{StaticResource Notice}" Margin="0,12,0,0"
+                            Visibility="{Binding HasCurrentTierNote, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding CurrentTierNote, Mode=OneWay}" TextWrapping="Wrap" />
+                    </Border>
                 </StackPanel>
             </Border>
         </StackPanel>
@@ -238,6 +242,10 @@
                     <Border Style="{StaticResource Notice}" Margin="0,12,0,0"
                             Visibility="{Binding HasCostText, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding CostText}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border Style="{StaticResource Notice}" Margin="0,12,0,0"
+                            Visibility="{Binding HasCurrentTierNote, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding CurrentTierNote, Mode=OneWay}" TextWrapping="Wrap" />
                     </Border>
                     <TextBlock Style="{StaticResource OptionalNote}" TextWrapping="Wrap"
                                Text="The next step applies these changes, then runs the runbook once up and once down. Those test runs really scale the plan. The schedule itself is created last, only after both tests pass." />

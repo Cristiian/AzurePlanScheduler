@@ -64,7 +64,7 @@
                         <DataGridTextColumn Header="Name" Binding="{Binding App.Name}" />
                         <DataGridTextColumn Header="Resource group" Binding="{Binding App.ResourceGroup}" />
                         <DataGridTextColumn Header="Plan" Binding="{Binding App.PlanName}" />
-                        <DataGridTextColumn Header="Tier" Binding="{Binding App.Tier}" />
+                        <DataGridTextColumn Header="Tier now" Binding="{Binding TierText, Mode=OneWay}" />
                         <DataGridTextColumn Header="Apps on plan" Binding="{Binding App.AppsOnPlan}" />
                         <DataGridTextColumn Header="State" Binding="{Binding App.State}" />
                         <DataGridTextColumn Header="Automation" Binding="{Binding AutomationText, Mode=OneWay}" />

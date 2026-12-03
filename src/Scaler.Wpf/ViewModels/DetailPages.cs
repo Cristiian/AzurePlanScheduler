@@ -9,7 +9,8 @@ namespace Scaler.Wpf.ViewModels;
 public sealed record SectionResult(
     IReadOnlyList<DetailSection> Sections,
     IReadOnlyList<string> Problems,
-    IReadOnlyList<PageAction>? Actions = null);
+    IReadOnlyList<PageAction>? Actions = null,
+    System.Windows.Input.ICommand? EditSettings = null);
 
 /// <summary>The screen of one resource. It reads when shown.</summary>
 public sealed class DetailViewModel : SectionsPageViewModel
@@ -41,6 +42,8 @@ public sealed class DetailViewModel : SectionsPageViewModel
             Sections = result.Sections;
             Problems = result.Problems;
             Actions = result.Actions ?? [];
+            ToolbarText = result.EditSettings is null ? "" : "Edit settings";
+            ToolbarCommand = result.EditSettings;
             Status = $"Read at {DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture)}";
             EmptyText = "Nothing to show.";
         }
@@ -75,7 +78,10 @@ public sealed class DetailPages(
     TimeProvider clock,
     ILogger<DetailPages> log,
     IAppOperator? operations = null,
-    IConfirmService? confirm = null) : IDetailPages
+    IConfirmService? confirm = null,
+    ISettingsEditor? settingsEditor = null,
+    INavigator? navigator = null,
+    IPlanEntryEditor? entries = null) : IDetailPages
 {
     private const int RunsShown = 8;
 
@@ -87,6 +93,19 @@ public sealed class DetailPages(
 
     public DetailViewModel ForServer(DatabaseServerInfo server) =>
         new(server.Name, () => Task.FromResult(Server(server)));
+
+    // Editing needs every value as it is now: a guess could write something nobody chose.
+    private static EditableSettings? Editable(AppServiceInfo app, AppDetails d)
+    {
+        var tier = app.Tier.Split(' ', 2);
+        return tier.Length == 2 && d is
+        {
+            Instances: { } instances, AlwaysOn: { } alwaysOn, HttpsOnly: { } https, MinimumTls: { } tls,
+            Http2: { } http2, SessionAffinity: { } affinity, HealthCheckPath: { } health, FtpAccess: { } ftp,
+        }
+            ? new EditableSettings(tier[0], tier[1], instances, alwaysOn, https, tls, http2, affinity, health, ftp)
+            : null;
+    }
 
     private static string ScheduleText(IReadOnlyList<PlanListing> listings)
     {
@@ -177,7 +196,7 @@ public sealed class DetailPages(
                     new("FTP access", Format.Ftp(details.FtpAccess)),
                 ],
                 [],
-                "Changing settings arrives in a later phase."),
+                Editable(app, details) is null ? "Edit settings appears when every setting could be read." : null),
             new("Access",
                 [],
                 accountsKnown
@@ -221,7 +240,18 @@ public sealed class DetailPages(
             () => inventory.RefreshAsync(),
             details.Instances,
             details.AlwaysOn);
-        return new SectionResult(sections, [.. details.Problems, .. inTenant.SelectMany(a => a.Problems)], actions);
+        System.Windows.Input.ICommand? edit = null;
+        if (settingsEditor is not null && navigator is not null && Editable(app, details) is { } current)
+        {
+            var context = entries is not null && only is { Plan.Entry: { } entry }
+                ? new ScheduleContext(only.Account, entry, ScheduleStates.Of(only.Account, entry.Schedule) == ScheduleState.On, entries)
+                : null;
+            edit = new CommunityToolkit.Mvvm.Input.RelayCommand(() => navigator.Open(new SettingsEditViewModel(
+                app, subscription, details.PlanId, details.SiteId, current, only?.Plan.Entry?.Schedule,
+                settingsEditor, navigator, () => inventory.RefreshAsync(), log, context)));
+        }
+
+        return new SectionResult(sections, [.. details.Problems, .. inTenant.SelectMany(a => a.Problems)], actions, edit);
     }
 
     private static List<AutomationDetails> Able(

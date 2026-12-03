@@ -227,7 +227,14 @@ since 2026-12-02.)
       2026-12-02: the writes and their order matched. A manual change is not written
       to the saved history. The page names the plan's schedule, and a plan that two
       accounts list is flagged and cannot be scaled)
-- [ ] Plan and App Service settings, showing old and new values before saving
+- [ ] Plan and App Service settings, showing old and new values before saving (**Edit
+      settings** on an app's page: tier, instances, Always On, HTTPS only, TLS, HTTP/2,
+      session affinity, health check path, FTP access; only what differs is written,
+      listed as old → new on the page before Save, with what the plan's schedule will
+      make of a new tier and a box to use it during hours from then on, not yet run
+      live. A first save ran against a test
+      app (tier, Always On, health check path, TLS) and matched; whether an empty path
+      clears the health check is to be seen live)
 - [ ] Backup alerts: edit, enable or disable, test
 - [x] Remove a resource: delete the roles the app granted (**Remove** on a Resources
       row: the plan leaves `ScalerApps`, the roles the app granted are deleted, and the

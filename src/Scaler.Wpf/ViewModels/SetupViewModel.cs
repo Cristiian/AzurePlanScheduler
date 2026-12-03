@@ -272,6 +272,17 @@ public sealed partial class SetupViewModel : PageViewModel
 
     public bool HasCostNotice => CostNotice.Length > 0;
 
+    /// <summary>Said when the plan is on neither of the chosen tiers; empty otherwise.</summary>
+    public string CurrentTierNote => OtherTierNote.Describe(_app.Tier, SelectedUp.Sku, SelectedDown.Sku, SelectedOther.Value);
+
+    public bool HasCurrentTierNote => CurrentTierNote.Length > 0;
+
+    private void TierNoteChanged()
+    {
+        OnPropertyChanged(nameof(CurrentTierNote));
+        OnPropertyChanged(nameof(HasCurrentTierNote));
+    }
+
     public bool HasCostText => CostText.Length > 0;
 
     public bool HasProblem => Problem.Length > 0;
@@ -453,6 +464,7 @@ public sealed partial class SetupViewModel : PageViewModel
             else if (SetProperty(ref _selectedUp, value))
             {
                 UpdateCost();
+                TierNoteChanged();
             }
         }
     }
@@ -471,6 +483,7 @@ public sealed partial class SetupViewModel : PageViewModel
             else if (SetProperty(ref _selectedDown, value))
             {
                 UpdateCost();
+                TierNoteChanged();
             }
         }
     }
@@ -489,9 +502,9 @@ public sealed partial class SetupViewModel : PageViewModel
             {
                 OnPropertyChanged();
             }
-            else
+            else if (SetProperty(ref _selectedOther, value))
             {
-                SetProperty(ref _selectedOther, value);
+                TierNoteChanged();
             }
         }
     }

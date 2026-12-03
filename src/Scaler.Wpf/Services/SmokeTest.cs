@@ -47,6 +47,18 @@ public static class SmokeTest
                 Verify(window);
                 navigator.Open(SampleSetup(services));
                 Verify(window);
+                navigator.Open(new SettingsEditViewModel(
+                    new AppServiceInfo("sub", "group", "sample-app", "sample-plan", "F1 Free", 2, "Running", "/plan"),
+                    new SubscriptionInfo("sub", "Sample", "tenant", "you@example.com", "Enabled"),
+                    "/plan",
+                    "/site",
+                    new EditableSettings("F1", "Free", 1, false, true, "1.2", false, false, "", "FtpsOnly"),
+                    "sample",
+                    services.GetRequiredService<ISettingsEditor>(),
+                    navigator,
+                    () => Task.CompletedTask,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+                Verify(window);
                 navigator.Open(SampleScheduleEdit(services));
                 Verify(window);
                 navigator.Open(new ScheduleNewViewModel(
