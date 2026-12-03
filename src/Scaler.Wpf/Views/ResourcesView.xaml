@@ -4,7 +4,7 @@
              xmlns:views="clr-namespace:Scaler.Wpf.Views">
     <StackPanel>
         <!-- Toolbar -->
-        <DockPanel Margin="0,0,0,16">
+        <DockPanel Margin="0,0,0,16" IsEnabled="{Binding IsIdle}">
             <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Refresh"
                     Command="{Binding RefreshCommand}" />
             <TextBlock DockPanel.Dock="Left" Text="Subscription" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -15,7 +15,11 @@
                        Margin="16,0" TextTrimming="CharacterEllipsis"
                        AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
-        <ProgressBar Style="{StaticResource LoadingBar}" />
+        <ProgressBar Style="{StaticResource WorkingBar}" />
+        <TextBlock Text="{Binding WorkingText}" Style="{StaticResource OptionalText}" Margin="0,0,0,12"
+                   AutomationProperties.LiveSetting="Polite" />
+        <!-- Off while the screen is changing Azure. -->
+        <StackPanel IsEnabled="{Binding IsIdle}">
 
         <ItemsControl ItemsSource="{Binding Problems}" Focusable="False">
             <ItemsControl.ItemTemplate>
@@ -161,5 +165,6 @@
                            Text="{Binding EmptyText}" />
             </StackPanel>
         </Border>
+        </StackPanel>
     </StackPanel>
 </UserControl>

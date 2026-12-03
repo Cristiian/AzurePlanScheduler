@@ -374,8 +374,9 @@ public sealed class SetupViewModelTests
         Assert.True(rig.Model.Applied);
         Assert.NotEmpty(rig.Writer.Writes);
         // The schedule is created with the rest, but switched off.
-        Assert.Equal(2, rig.Writer.Writes.Count(w => w.Path.Contains("/schedules/")));
-        Assert.All(rig.Writer.Writes.Where(w => w.Path.Contains("/schedules/")), w => Assert.Contains("\"isEnabled\":false", w.Body));
+        var switched = rig.Writer.Writes.Where(w => w.Path.Contains("/schedules/") && w.Method == HttpMethod.Patch).ToList();
+        Assert.Equal(2, switched.Count);
+        Assert.All(switched, w => Assert.Contains("\"isEnabled\":false", w.Body));
         Assert.All(rig.Model.Rows, r => Assert.Equal("Done", r.Result));
         Assert.False(rig.Model.CanApplyChanges);
         Assert.True(rig.Model.CanTestUp);

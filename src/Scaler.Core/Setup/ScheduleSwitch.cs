@@ -52,6 +52,19 @@ public static class ScheduleStates
     }
 }
 
+/// <summary>
+/// The only write that switches an Automation schedule. Creating a schedule with an "off" value
+/// ignored it and made it switched on (seen live), so every PUT of a schedule is followed by
+/// this. What replacing an existing schedule does with the value is not confirmed.
+/// </summary>
+public static class ScheduleWrites
+{
+    public static ArmWrite Switch(string accountId, string part, bool enabled) => new(
+        HttpMethod.Patch,
+        $"{accountId}/schedules/{Uri.EscapeDataString(part)}?api-version=2024-10-23",
+        JsonSerializer.Serialize(new { properties = new { isEnabled = enabled } }));
+}
+
 public interface IScheduleSwitch
 {
     /// <summary>
@@ -83,12 +96,11 @@ public sealed class ScheduleSwitch(IArmWriter writer) : IScheduleSwitch
             throw new InvalidOperationException($"No plan is on the schedule '{schedule}' yet: its runs would fail. Add a plan first.");
         }
 
-        var body = JsonSerializer.Serialize(new { properties = new { isEnabled = enabled } });
         foreach (var part in new[] { $"{schedule}-up", $"{schedule}-down" })
         {
             await writer.SendAsync(
                 account.Reference.Subscription,
-                new ArmWrite(HttpMethod.Patch, $"{account.Reference.Id}/schedules/{Uri.EscapeDataString(part)}?api-version=2024-10-23", body),
+                ScheduleWrites.Switch(account.Reference.Id, part, enabled),
                 cancellationToken).ConfigureAwait(false);
         }
     }

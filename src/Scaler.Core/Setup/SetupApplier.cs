@@ -166,10 +166,7 @@ public sealed class SetupApplier(
                         {
                             try
                             {
-                                await writer.SendAsync(
-                                    automationSubscription,
-                                    new ArmWrite(HttpMethod.Patch, $"{accountId}/schedules/{Uri.EscapeDataString(part)}?{Api}", "{\"properties\":{\"isEnabled\":false}}"),
-                                    cancellationToken).ConfigureAwait(false);
+                                await writer.SendAsync(automationSubscription, ScheduleWrites.Switch(accountId, part, false), cancellationToken).ConfigureAwait(false);
                             }
                             catch (ArmRequestException error) when (error.Status == 404)
                             {
@@ -280,10 +277,7 @@ public sealed class SetupApplier(
         {
             foreach (var part in new[] { $"{name}-up", $"{name}-down" })
             {
-                await writer.SendAsync(
-                    automationSubscription,
-                    new ArmWrite(HttpMethod.Patch, $"{accountId}/schedules/{Uri.EscapeDataString(part)}?{Api}", "{\"properties\":{\"isEnabled\":true}}"),
-                    cancellationToken).ConfigureAwait(false);
+                await writer.SendAsync(automationSubscription, ScheduleWrites.Switch(accountId, part, true), cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
@@ -295,8 +289,8 @@ public sealed class SetupApplier(
         return new SetupOutcome(true, "");
     }
 
-    // A schedule is created switched off, and switched on only after the tests pass.
-    private Task CreateSchedulePartAsync(
+    // A schedule is switched off as soon as it exists, and on only after the tests pass.
+    private async Task CreateSchedulePartAsync(
         SubscriptionInfo subscription,
         string accountId,
         ScheduleRequest request,
@@ -304,7 +298,7 @@ public sealed class SetupApplier(
         CancellationToken cancellationToken)
     {
         var time = change.Detail == "Up" ? request.UpTime : request.DownTime;
-        return Put(subscription, $"{accountId}/schedules/{change.Reference}?{Api}", new
+        await Put(subscription, $"{accountId}/schedules/{change.Reference}?{Api}", new
         {
             name = change.Reference,
             properties = new
@@ -313,10 +307,12 @@ public sealed class SetupApplier(
                 frequency = "Week",
                 interval = 1,
                 timeZone = request.TimeZone,
-                isEnabled = false,
                 advancedSchedule = new { weekDays = request.Days.Select(d => d.ToString()).ToArray() },
             },
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
+
+        // Azure creates it switched on, whatever is asked: switch it off before it is linked.
+        await writer.SendAsync(subscription, ScheduleWrites.Switch(accountId, change.Reference, false), cancellationToken).ConfigureAwait(false);
     }
 
     private Task CreateLinkAsync(

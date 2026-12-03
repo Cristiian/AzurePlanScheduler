@@ -75,6 +75,11 @@ public sealed class SchedulesViewModel(
 
     private async Task DeleteAsync(AutomationDetails account, string schedule, IScheduleDeleter deleter, IConfirmService ask)
     {
+        if (IsWorking)
+        {
+            return;
+        }
+
         ActionProblem = null;
         if (!ask.Confirm(
                 "Delete the schedule?",
@@ -84,17 +89,27 @@ public sealed class SchedulesViewModel(
             return;
         }
 
+        WorkingText = $"Deleting the schedule '{schedule}'…";
+        IsWorking = true;
         try
         {
-            await Task.Run(() => deleter.DeleteAsync(account, schedule));
-        }
-        catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
-        {
-            ActionProblem = $"The schedule '{schedule}' could not be deleted: "
-                + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
-        }
+            try
+            {
+                await Task.Run(() => deleter.DeleteAsync(account, schedule));
+            }
+            catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
+            {
+                ActionProblem = $"The schedule '{schedule}' could not be deleted: "
+                    + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
+            }
 
-        await _automation.RefreshAsync();
+            await _automation.RefreshAsync();
+        }
+        finally
+        {
+            IsWorking = false;
+            WorkingText = "";
+        }
     }
 
     private RelayCommand? _newCommand;
@@ -204,7 +219,9 @@ public sealed class SchedulesViewModel(
         var unpublished = account.Runbooks
             .Where(r => r.State != "Published" && links.Any(l =>
                 string.Equals(l.RunbookName, r.Name, StringComparison.OrdinalIgnoreCase)))
-            .Select(r => $"{r.Name} is in state {r.State}")
+            .Select(r => r.State == "Edit"
+                ? $"{r.Name} has an unpublished draft: jobs run the published version"
+                : $"{r.Name} is in state {r.State}")
             .ToList();
 
         var state = schedule.Enabled ? "Enabled" : "Disabled";

@@ -125,13 +125,18 @@ public sealed class ScheduleEditor(IArmWriter writer, Func<DateTimeOffset>? now 
                     frequency = "Week",
                     interval = 1,
                     timeZone = edit.TimeZone,
-                    isEnabled = edit.Enabled,
                     advancedSchedule = new { weekDays = edit.Days.Select(d => d.ToString()).ToArray() },
                 },
             });
             await writer.SendAsync(
                 account.Reference.Subscription,
                 new ArmWrite(HttpMethod.Put, $"{account.Reference.Id}/schedules/{Uri.EscapeDataString(part)}?api-version=2024-10-23", body),
+                cancellationToken).ConfigureAwait(false);
+
+            // A PUT does not set the on/off state reliably: set it separately.
+            await writer.SendAsync(
+                account.Reference.Subscription,
+                ScheduleWrites.Switch(account.Reference.Id, part, edit.Enabled),
                 cancellationToken).ConfigureAwait(false);
         }
     }

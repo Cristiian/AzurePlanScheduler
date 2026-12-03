@@ -110,6 +110,15 @@
         </Style.Triggers>
     </Style>
 
+    <!-- A page that also changes Azure: the bar shows while it works, too. -->
+    <Style x:Key="WorkingBar" TargetType="ProgressBar" BasedOn="{StaticResource LoadingBar}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="Notice" TargetType="Border">
         <Setter Property="Margin" Value="0,0,0,12" />
         <Setter Property="Padding" Value="14,10" />

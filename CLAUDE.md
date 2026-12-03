@@ -114,6 +114,11 @@ The publish and start-up check used for releases are in `docs/RELEASE.md`.
   dispatcher runs the real start-up. Use a plain `Application`, and pass a
   temporary `AppPaths` so user files are not touched.
 
+- A runbook in state `Edit` still has its published version; the portal's editor
+  saves a draft just by being used.
+- Creating an Automation schedule ignores `isEnabled: false`: it comes out on.
+  Switch a schedule with a PATCH after every PUT (`ScheduleWrites.Switch`).
+
 ## Verified or not
 
 Mark Azure behavior as confirmed only after reading Microsoft's documentation or

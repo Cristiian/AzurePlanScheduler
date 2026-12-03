@@ -28,20 +28,22 @@ public sealed class ScheduleCreateTests
 
         await new ScheduleCreator(writer, () => Now).CreateAsync(Account(), "office", Edit());
 
-        Assert.Equal(4, writer.Writes.Count);
-        Assert.All(writer.Writes, w => Assert.Equal(HttpMethod.Put, w.Method));
+        // Each part: create it, switch it off (Azure creates it on), then link it.
+        Assert.Equal([HttpMethod.Put, HttpMethod.Patch, HttpMethod.Put, HttpMethod.Put, HttpMethod.Patch, HttpMethod.Put], writer.Writes.Select(w => w.Method));
         Assert.EndsWith("/schedules/office-up?api-version=2024-10-23", writer.Writes[0].Path);
-        Assert.Contains("/jobSchedules/", writer.Writes[1].Path);
-        Assert.EndsWith("/schedules/office-down?api-version=2024-10-23", writer.Writes[2].Path);
+        Assert.EndsWith("/schedules/office-up?api-version=2024-10-23", writer.Writes[1].Path);
+        Assert.Contains("/jobSchedules/", writer.Writes[2].Path);
+        Assert.EndsWith("/schedules/office-down?api-version=2024-10-23", writer.Writes[3].Path);
+        // Even though the edit says on, a new schedule has no plan and is switched off.
+        Assert.Equal("""{"properties":{"isEnabled":false}}""", writer.Writes[1].Body);
+        Assert.Equal("""{"properties":{"isEnabled":false}}""", writer.Writes[4].Body);
 
         using var up = JsonDocument.Parse(writer.Writes[0].Body!);
         var schedule = up.RootElement.GetProperty("properties");
-        // Even though the edit says on, a new schedule has no plan and starts off.
-        Assert.False(schedule.GetProperty("isEnabled").GetBoolean());
         Assert.Equal("2026-12-02T07:00:00-06:00", schedule.GetProperty("startTime").GetString());
         Assert.Equal(["Monday", "Friday"], schedule.GetProperty("advancedSchedule").GetProperty("weekDays").EnumerateArray().Select(d => d.GetString()));
 
-        using var link = JsonDocument.Parse(writer.Writes[3].Body!);
+        using var link = JsonDocument.Parse(writer.Writes[5].Body!);
         var properties = link.RootElement.GetProperty("properties");
         Assert.Equal("office-down", properties.GetProperty("schedule").GetProperty("name").GetString());
         Assert.Equal("Scale-Resources", properties.GetProperty("runbook").GetProperty("name").GetString());
@@ -64,12 +66,16 @@ public sealed class ScheduleCreateTests
         Assert.False(ScheduleCreator.HasRunbook(Account(runbook: false)));
     }
 
-    [Fact]
-    public void A_runbook_that_is_not_published_does_not_count()
+    [Theory]
+    [InlineData("Published", true)]
+    // Published, with a newer draft saved in the portal's editor: jobs still run.
+    [InlineData("Edit", true)]
+    [InlineData("New", false)]
+    public void A_runbook_counts_when_a_published_version_exists(string state, bool counts)
     {
-        var account = Account() with { Runbooks = [new RunbookInfo("Scale-Resources", "Edit", "PowerShell", null)] };
+        var account = Account() with { Runbooks = [new RunbookInfo("Scale-Resources", state, "PowerShell", null)] };
 
-        Assert.False(ScheduleCreator.HasRunbook(account));
+        Assert.Equal(counts, ScheduleCreator.HasRunbook(account));
     }
 
     [Fact]
@@ -125,7 +131,7 @@ public sealed class ScheduleCreateTests
         await new ScheduleSwitch(writer).SetEnabledAsync(account, "empty", false);
         await new ScheduleEditor(writer, () => Now).SaveAsync(account, "empty", Edit() with { Enabled = false });
 
-        Assert.Equal(4, writer.Writes.Count);
+        Assert.Equal(6, writer.Writes.Count);
     }
 
     // ---- the screen

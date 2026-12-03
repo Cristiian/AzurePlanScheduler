@@ -94,8 +94,11 @@ public sealed partial class ScheduleEditViewModel : PageViewModel
     public bool HasProblem => Problem.Length > 0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyPropertyChangedFor(nameof(CanSave), nameof(IsWorking))]
     private bool _isBusy;
+
+    /// <summary>What the progress bar watches.</summary>
+    public bool IsWorking => IsBusy;
 
     public bool CanSave => !IsBusy;
 

@@ -47,10 +47,15 @@ public sealed class ScheduleCreator(IArmWriter writer, Func<DateTimeOffset>? now
             : ScheduleEditor.Problem(edit);
     }
 
-    /// <summary>True when the account has the runbook, published.</summary>
+    /// <summary>
+    /// True when the account has a published version of the runbook. The state "Edit" means there
+    /// is one, with a newer draft that has not been published (saved in the portal's editor, say);
+    /// jobs run the published version. "New" has never been published.
+    /// </summary>
     public static bool HasRunbook(AutomationDetails account) =>
         account.Runbooks.Any(r => r.Name.Equals(SetupPlanner.RunbookName, StringComparison.OrdinalIgnoreCase)
-                                  && r.State.Equals("Published", StringComparison.OrdinalIgnoreCase));
+                                  && (r.State.Equals("Published", StringComparison.OrdinalIgnoreCase)
+                                      || r.State.Equals("Edit", StringComparison.OrdinalIgnoreCase)));
 
     public async Task CreateAsync(
         AutomationDetails account,
@@ -76,7 +81,6 @@ public sealed class ScheduleCreator(IArmWriter writer, Func<DateTimeOffset>? now
                     frequency = "Week",
                     interval = 1,
                     timeZone = edit.TimeZone,
-                    isEnabled = false,
                     advancedSchedule = new { weekDays = edit.Days.Select(d => d.ToString()).ToArray() },
                 },
             });
@@ -84,6 +88,9 @@ public sealed class ScheduleCreator(IArmWriter writer, Func<DateTimeOffset>? now
                 subscription,
                 new ArmWrite(HttpMethod.Put, $"{root}/schedules/{Uri.EscapeDataString(part)}?api-version=2024-10-23", schedule),
                 cancellationToken).ConfigureAwait(false);
+
+            // Azure creates it switched on, whatever is asked: switch it off before it is linked.
+            await writer.SendAsync(subscription, ScheduleWrites.Switch(root, part, false), cancellationToken).ConfigureAwait(false);
 
             var link = JsonSerializer.Serialize(new
             {

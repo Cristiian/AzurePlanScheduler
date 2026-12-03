@@ -87,6 +87,17 @@ public sealed partial class ResourcesViewModel : PageViewModel
     private readonly IConfirmService? _confirm;
     private readonly IAutomationRemover? _remover;
     private string? _switchProblem;
+
+    /// <summary>True while the screen is changing Azure; its buttons are off until it ends.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    private bool _isWorking;
+
+    /// <summary>What is being done, shown while it is.</summary>
+    [ObservableProperty]
+    private string _workingText = "";
+
+    public bool IsIdle => !IsWorking;
     private readonly INavigator _navigator;
     private bool _rebuilding;
 
@@ -161,7 +172,7 @@ public sealed partial class ResourcesViewModel : PageViewModel
     [RelayCommand]
     private async Task SwitchScheduleAsync(AppRow row)
     {
-        if (_schedules is null || _confirm is null || row is not { Managed: { Version: 2 } plan, ManagedBy: { } account })
+        if (IsWorking || _schedules is null || _confirm is null || row is not { Managed: { Version: 2 } plan, ManagedBy: { } account })
         {
             return;
         }
@@ -182,36 +193,69 @@ public sealed partial class ResourcesViewModel : PageViewModel
         }
 
         _switchProblem = null;
+        Start($"Switching the schedule '{name}' {(enable ? "on" : "off")}…");
         try
         {
-            await Task.Run(() => _schedules.SetEnabledAsync(account, name, enable));
-        }
-        catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
-        {
-            // Kept until the next switch or refresh: reading Azure again rebuilds the list.
-            _switchProblem = $"The schedule '{name}' could not be switched: "
-                + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
-        }
+            try
+            {
+                await Task.Run(() => _schedules.SetEnabledAsync(account, name, enable));
+            }
+            catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
+            {
+                // Kept until the next switch or refresh: reading Azure again rebuilds the list.
+                _switchProblem = $"The schedule '{name}' could not be switched: "
+                    + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
+            }
 
-        await _automation.RefreshAsync();
-        Rebuild();
+            await _automation.RefreshAsync();
+            Rebuild();
+        }
+        finally
+        {
+            Finish();
+        }
     }
 
     [RelayCommand]
     private async Task RemoveAutomationAsync(AppRow row)
     {
-        if (_remover is null || _confirm is null || row is not { Managed: { Version: 2 } plan, ManagedBy: { } account })
+        if (IsWorking || _remover is null || _confirm is null || row is not { Managed: { Version: 2 } plan, ManagedBy: { } account })
         {
             return;
         }
 
         _switchProblem = null;
+        Start($"Reading what to remove from {row.App.PlanName}…");
+        try
+        {
+            await RemoveAsync(_remover, _confirm, row, plan, account);
+        }
+        finally
+        {
+            Finish();
+        }
+    }
+
+    private void Start(string what)
+    {
+        WorkingText = what;
+        IsWorking = true;
+    }
+
+    private void Finish()
+    {
+        IsWorking = false;
+        WorkingText = "";
+    }
+
+    private async Task RemoveAsync(IAutomationRemover remover, IConfirmService confirm, AppRow row, ManagedPlan plan, AutomationDetails account)
+    {
         RemovalPlan removal;
         try
         {
             var subscription = _store.Subscriptions.FirstOrDefault(s => s.Id == row.App.SubscriptionId)
                 ?? account.Reference.Subscription;
-            removal = await Task.Run(() => _remover.PlanAsync(account, plan, subscription));
+            removal = await Task.Run(() => remover.PlanAsync(account, plan, subscription));
         }
         catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
         {
@@ -223,14 +267,18 @@ public sealed partial class ResourcesViewModel : PageViewModel
 
         var lines = string.Join(Environment.NewLine, removal.Steps.Select(s => $"• {s.Title}"));
         var message = $"This removes {row.App.PlanName} from the automation of {account.Reference.Account.Name}:{Environment.NewLine}{lines}{Environment.NewLine}{Environment.NewLine}"
-            + $"The plan stays on {row.App.Tier} and nothing scales it back down. The Automation account stays, and can be reused."
+            + (Costs(row.App.Tier)
+                ? $"The plan stays on {row.App.Tier} and nothing scales it back down. "
+                : $"The plan stays on {row.App.Tier}. ")
+            + "The Automation account stays, and can be reused."
             + (removal.LastOnSchedule ? "" : $"{Environment.NewLine}The schedule '{plan.Schedule}' stays: other plans use it.");
-        if (!_confirm.Confirm("Remove the automation?", message))
+        if (!confirm.Confirm("Remove the automation?", message))
         {
             return;
         }
 
-        var outcome = await Task.Run(() => _remover.RemoveAsync(removal));
+        WorkingText = $"Removing the automation of {row.App.PlanName}… this can take a minute.";
+        var outcome = await Task.Run(() => remover.RemoveAsync(removal));
         if (!outcome.Succeeded)
         {
             _switchProblem = $"The automation of {row.App.PlanName} was only partly removed. {outcome.Message}";
@@ -327,6 +375,10 @@ public sealed partial class ResourcesViewModel : PageViewModel
 
         return new AppRow(app, account);
     }
+
+    // Free and Shared plans are what a schedule scales down to; anything else keeps costing more.
+    private static bool Costs(string tier) =>
+        !tier.StartsWith("F1", StringComparison.OrdinalIgnoreCase) && !tier.StartsWith("D1", StringComparison.OrdinalIgnoreCase);
 
     private string StatusText()
     {

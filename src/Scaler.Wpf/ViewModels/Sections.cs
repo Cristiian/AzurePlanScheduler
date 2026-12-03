@@ -44,6 +44,17 @@ public abstract partial class SectionsPageViewModel(string title) : PageViewMode
 
     public bool HasToolbarCommand => ToolbarCommand is not null;
 
+    /// <summary>True while the screen is changing Azure; its buttons are off until it ends.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    private bool _isWorking;
+
+    /// <summary>What is being done, shown while it is.</summary>
+    [ObservableProperty]
+    private string _workingText = "";
+
+    public bool IsIdle => !IsWorking;
+
     [ObservableProperty]
     private IReadOnlyList<DetailSection> _sections = [];
 

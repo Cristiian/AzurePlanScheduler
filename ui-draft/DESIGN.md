@@ -194,9 +194,14 @@ A schedule has a name, days, up and down times, time zone and an enabled switch.
 The other-tier option is not part of it: each resource has its own. It lives in one Automation account, so it is shared only
 among resources that account runs.
 
+Switching (confirmed live, 2026-12-02): a schedule created with `isEnabled: false` in the PUT
+came out switched on, and had no further write. The on/off state is therefore always set with a
+PATCH after a PUT.
+
 Editing an existing schedule (tried on a disabled test schedule, 2026-12-02): a PUT of the same
 schedule with a new start time changes it and keeps its link to the runbook; it need not be
-deleted. Changing the days or the time zone, and doing it on an enabled schedule, are still to be tried.
+deleted. Days and time zone change the same way (tried from the app on a disabled schedule).
+Doing it on an enabled schedule is still to be tried.
 
 Mapping to Azure:
 

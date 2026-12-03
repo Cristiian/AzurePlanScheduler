@@ -43,21 +43,22 @@ public sealed class ScheduleEditTests
 
         await new ScheduleEditor(writer, () => Now).SaveAsync(Account(), "office", Edit());
 
-        Assert.Equal(2, writer.Writes.Count);
-        Assert.All(writer.Writes, w => Assert.Equal(HttpMethod.Put, w.Method));
+        // Each part is replaced and then switched: replacing keeps the old on/off state.
+        Assert.Equal([HttpMethod.Put, HttpMethod.Patch, HttpMethod.Put, HttpMethod.Patch], writer.Writes.Select(w => w.Method));
         Assert.EndsWith("/schedules/office-up?api-version=2024-10-23", writer.Writes[0].Path);
-        Assert.EndsWith("/schedules/office-down?api-version=2024-10-23", writer.Writes[1].Path);
+        Assert.EndsWith("/schedules/office-down?api-version=2024-10-23", writer.Writes[2].Path);
+        Assert.Equal("""{"properties":{"isEnabled":true}}""", writer.Writes[1].Body);
 
         using var up = JsonDocument.Parse(writer.Writes[0].Body!);
         var properties = up.RootElement.GetProperty("properties");
         Assert.Equal("Week", properties.GetProperty("frequency").GetString());
         Assert.Equal(1, properties.GetProperty("interval").GetInt32());
         Assert.Equal("America/Mexico_City", properties.GetProperty("timeZone").GetString());
-        Assert.True(properties.GetProperty("isEnabled").GetBoolean());
+        Assert.False(properties.TryGetProperty("isEnabled", out _));
         Assert.Equal(["Monday", "Wednesday"], properties.GetProperty("advancedSchedule").GetProperty("weekDays").EnumerateArray().Select(d => d.GetString()));
         // 12:00 UTC is 06:00 in Mexico City, so 08:30 is later today.
         Assert.Equal("2026-12-02T08:30:00-06:00", properties.GetProperty("startTime").GetString());
-        using var down = JsonDocument.Parse(writer.Writes[1].Body!);
+        using var down = JsonDocument.Parse(writer.Writes[2].Body!);
         Assert.Equal("2026-12-02T19:00:00-06:00", down.RootElement.GetProperty("properties").GetProperty("startTime").GetString());
     }
 
@@ -68,8 +69,8 @@ public sealed class ScheduleEditTests
 
         await new ScheduleEditor(writer, () => Now).SaveAsync(Account(), "office", Edit(enabled: false));
 
-        using var body = JsonDocument.Parse(writer.Writes[0].Body!);
-        Assert.False(body.RootElement.GetProperty("properties").GetProperty("isEnabled").GetBoolean());
+        Assert.All(writer.Writes.Where(w => w.Method == HttpMethod.Patch), w => Assert.Equal("""{"properties":{"isEnabled":false}}""", w.Body));
+        Assert.Equal(2, writer.Writes.Count(w => w.Method == HttpMethod.Patch));
     }
 
     [Fact]

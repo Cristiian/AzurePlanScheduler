@@ -191,35 +191,27 @@ A phase is finished when its **Done when** line is true.
 - [x] [Azure] Test scale up and scale down (both passed from the wizard)
 - [x] [Azure] Enable the schedule (created through the wizard; switched off again
       afterwards, so it has not run on its own yet)
-- [ ] Check the first scheduled runs the next day. Not done: the schedule never ran on
-      its own, and the test automation was removed (below). The first scheduled run
-      of version 2 is now checked when production moves, in phase 6
+- [x] Check the first scheduled runs the next day (2026-12-02, on the `second-app` test
+      app set up again through the wizard: the 07:00 run went F1 to B1 and the 21:00 run
+      B1 to F1, both completed, each saved the settings before its change)
 - [x] **(you)** Decide whether the test app stays scheduled: no. On 2026-12-02 the
       automation of both test apps was deleted (both Automation accounts, their four
       role assignments, and the `second-app` alert and action group). The apps and
       plans stay on F1
 
-**Done when:** the test app scales on schedule, set up only through the app. (Set up
-only through the app: yes. Scaling on schedule: not seen; see above.)
+**Done when:** the test app scales on schedule, set up only through the app. (True
+since 2026-12-02.)
 
 ## Phase 6: Manage from the app
 
-- [ ] Schedules: create, edit, enable, delete, add and move resources (moving a plan to
-      another schedule is Reconfigure with another schedule chosen: the old one is switched
-      off when it is left with no plan; adding a plan is Set up with an existing schedule;
-      a **Delete** button on a schedule with no plan removes its two schedules and links;
-      a **New schedule**
-      button on the Schedules page creates `name-up` and `name-down` in an account that has
-      the runbook, switched off, and a schedule with no plan cannot be switched on; the Schedules
-      page has an Edit button on a complete version 2 schedule: days, times, time zone,
-      on/off, with every plan on it named before saving; not yet used against Azure
-      for days or time zone. Enable and
-      disable exist already as a button on the Resources row of a version 2 plan;
-      Azure's answer to switching a schedule whose first start is in the past is
-      still to be seen live). Editing a schedule's time: a full PUT of the same
-      schedule works and keeps its link (tried 2026-12-02 on a disabled test
-      schedule, 07:00 to 07:30 and back); changing the days, the time zone and an
-      enabled schedule were not tried
+- [x] Schedules: create, edit, enable, delete, add and move resources (**New
+      schedule**, **Edit** and **Delete** on the Schedules page; **Enable** and
+      **Disable** on a Resources row; moving is **Reconfigure** with another schedule,
+      which switches off the one left without a plan; adding is **Set up** with an
+      existing schedule). All run against Azure on a test app on 2026-12-02. That test
+      found that a new schedule came out switched on although created off; fixed with a
+      PATCH after each PUT and confirmed live. Not tried live: editing a schedule that
+      is switched on
 - [x] Block different schedules for apps on the same plan (a plan has one entry with every
       app on it; the setup refuses a plan on another schedule unless it is a move, lists
       every app on the plan, and the runbook refuses a plan twice and skips a plan with an
@@ -228,13 +220,10 @@ only through the app: yes. Scaling on schedule: not seen; see above.)
 - [ ] Manual scale up and down, restart and stop
 - [ ] Plan and App Service settings, showing old and new values before saving
 - [ ] Backup alerts: edit, enable or disable, test
-- [ ] Remove a resource: delete the roles the app granted (a **Remove** button on the
-      Resources row of a version 2 plan does it: the plan leaves `ScalerApps`, the roles
-      the app granted are deleted, and the schedule goes with its last plan. The
-      Automation account and the plan's tier stay. Not yet run by the app against
-      Azure; the same steps were done by hand on 2026-12-02. Still to do: the
-      `ScalerState` entry of the plan is left in place, and the account is never
-      deleted by the app)
+- [x] Remove a resource: delete the roles the app granted (**Remove** on a Resources
+      row: the plan leaves `ScalerApps`, the roles the app granted are deleted, and the
+      schedule goes with its last plan; run against Azure on a test app on 2026-12-02.
+      The Automation account, the plan's tier and its `ScalerState` entry stay)
 - [ ] [Azure] Move the production account: new runbook and variable, new schedules,
       remove the old two
 - [ ] Check that only one set of schedules runs

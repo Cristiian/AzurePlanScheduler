@@ -549,6 +549,9 @@ public sealed partial class SetupViewModel : PageViewModel
     /// <summary>Done is for when the setup is complete: the tests passed and the schedule is on or left off as chosen. Back, at the top, leaves earlier.</summary>
     public bool CanFinish => ScheduleDone && !IsBusy;
 
+    /// <summary>What the progress bar watches.</summary>
+    public bool IsWorking => IsBusy;
+
     partial void OnIsBusyChanged(bool value) =>
         OnPropertyChanged(string.Empty);
 

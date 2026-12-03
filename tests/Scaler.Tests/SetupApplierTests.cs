@@ -124,9 +124,11 @@ public sealed class SetupApplierTests
                 $"PUT {Account}/runbooks/Scale-Resources/draft/content",
                 $"POST {Account}/runbooks/Scale-Resources/publish",
                 $"PUT {Account}/schedules/weekday-up",
-                "PUT " + Account + "/jobSchedules/" + steps[11].Split('/')[^1],
+                $"PATCH {Account}/schedules/weekday-up",
+                "PUT " + Account + "/jobSchedules/" + steps[12].Split('/')[^1],
                 $"PUT {Account}/schedules/weekday-down",
-                "PUT " + Account + "/jobSchedules/" + steps[13].Split('/')[^1],
+                $"PATCH {Account}/schedules/weekday-down",
+                "PUT " + Account + "/jobSchedules/" + steps[15].Split('/')[^1],
             ],
             steps);
     }
@@ -309,18 +311,19 @@ public sealed class SetupApplierTests
         var outcome = await Apply(Applier(writer), PlanFor(Nothing));
 
         Assert.True(outcome.Succeeded, outcome.Message);
-        var parts = writer.Writes.Where(w => w.Path.Contains("/schedules/")).ToList();
+        var parts = writer.Writes.Where(w => w.Path.Contains("/schedules/") && w.Method == HttpMethod.Put).ToList();
         Assert.Equal(2, parts.Count);
+        // Azure creates a schedule switched on whatever the request says, so each is switched off.
+        var switches = writer.Writes.Where(w => w.Method == HttpMethod.Patch).ToList();
+        Assert.Equal(2, switches.Count);
+        Assert.All(switches, w => Assert.Equal("""{"properties":{"isEnabled":false}}""", w.Body));
         using var up = JsonDocument.Parse(parts[0].Body!);
         var schedule = up.RootElement.GetProperty("properties");
         Assert.Equal(["Monday", "Friday"], schedule.GetProperty("advancedSchedule").GetProperty("weekDays").EnumerateArray().Select(d => d.GetString()));
         Assert.Equal("America/Mexico_City", schedule.GetProperty("timeZone").GetString());
         Assert.Equal("Week", schedule.GetProperty("frequency").GetString());
-        Assert.False(schedule.GetProperty("isEnabled").GetBoolean());
         Assert.StartsWith("2026-12-02T07:00:00", schedule.GetProperty("startTime").GetString());
         Assert.Contains("weekday-up", parts[0].Path);
-        using var down = JsonDocument.Parse(parts[1].Body!);
-        Assert.False(down.RootElement.GetProperty("properties").GetProperty("isEnabled").GetBoolean());
 
         var links = writer.Writes.Where(w => w.Path.Contains("/jobSchedules/")).ToList();
         Assert.Equal(2, links.Count);
