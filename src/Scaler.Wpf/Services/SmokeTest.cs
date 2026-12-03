@@ -59,6 +59,19 @@ public static class SmokeTest
                     () => Task.CompletedTask,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
                 Verify(window);
+                navigator.Open(new AlertEditViewModel(
+                    new AutomationDetails(
+                        new AutomationRef(
+                            new SubscriptionInfo("sub", "Sample", "tenant", "you@example.com", "Enabled"),
+                            new AutomationAccountInfo("sub", "group", "sample-account")),
+                        "identity", [], [], [], [], [], []),
+                    null,
+                    services.GetRequiredService<IAlertEditor>(),
+                    services.GetRequiredService<AutomationStore>(),
+                    services.GetRequiredService<IConfirmService>(),
+                    navigator,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+                Verify(window);
                 navigator.Open(SampleScheduleEdit(services));
                 Verify(window);
                 navigator.Open(new ScheduleNewViewModel(

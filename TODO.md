@@ -216,10 +216,9 @@ since 2026-12-02.)
       app on it; the setup refuses a plan on another schedule unless it is a move, lists
       every app on the plan, and the runbook refuses a plan twice and skips a plan with an
       app that is not listed; Resources flags an app that joined the plan later)
-- [ ] Schedule and alert limits per Automation account (schedules done: at the limit,
-      **New schedule** and the wizard's "Create a schedule" are off with the reason,
-      and the limits are set on **Usage and limits**. The alert limit applies once the
-      app creates alerts, with the backup alerts below)
+- [x] Schedule and alert limits per Automation account (set on **Usage and limits**; at
+      the limit, **New schedule**, the wizard's "Create a schedule" and the alert's
+      **Create** are off with the reason)
 - [x] Manual scale up and down, restart and stop (buttons on an app's detail page:
       Restart, Stop or Start on any app; Scale up now and Scale down now on a plan a
       version 2 account schedules, with the runbook's blockers and the Always On
@@ -235,7 +234,12 @@ since 2026-12-02.)
       live. A first save ran against a test
       app (tier, Always On, health check path, TLS) and matched; whether an empty path
       clears the health check is to be seen live)
-- [ ] Backup alerts: edit, enable or disable, test
+- [x] Backup alerts: edit, enable or disable, test (**Alerts** page: **Edit** (on or
+      off, failures or all results, recipients), **Test email**, and **Create** for an
+      account with the runbook and no alert, within the alert limit. Run against a test
+      account on 2026-12-02: create, test email received, results changed with the rest
+      of the condition kept, switched off. A new address must be verified with a
+      one-time code, which the app shows. Changing recipients was not tried live)
 - [x] Remove a resource: delete the roles the app granted (**Remove** on a Resources
       row: the plan leaves `ScalerApps`, the roles the app granted are deleted, and the
       schedule goes with its last plan; run against Azure on a test app on 2026-12-02.

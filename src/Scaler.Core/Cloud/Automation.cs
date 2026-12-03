@@ -46,7 +46,20 @@ public sealed record AlertInfo(
     bool Enabled,
     IReadOnlyList<string> Statuses,
     IReadOnlyList<string> Runbooks,
-    IReadOnlyList<string> Recipients);
+    IReadOnlyList<string> Recipients)
+{
+    /// <summary>The rule's resource ID; empty when not read.</summary>
+    public string Id { get; init; } = "";
+
+    /// <summary>The action groups the rule notifies, whose email receivers are the recipients.</summary>
+    public IReadOnlyList<string> ActionGroups { get; init; } = [];
+
+    /// <summary>
+    /// Recipients Azure has not verified yet: they get neither alerts nor test emails until the
+    /// one-time code sent to them is entered.
+    /// </summary>
+    public IReadOnlyList<string> Unverified { get; init; } = [];
+}
 
 public sealed record AutomationDetails(
     AutomationRef Reference,
@@ -153,7 +166,8 @@ public static class AutomationParser
     public static AlertInfo? Alert(
         JsonElement rule,
         string accountId,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> actionGroupEmails)
+        IReadOnlyDictionary<string, IReadOnlyList<string>> actionGroupEmails,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? unverifiedEmails = null)
     {
         var watches = rule.Items("properties", "scopes")
             .Any(s => string.Equals(s.ToString(), accountId, StringComparison.OrdinalIgnoreCase));
@@ -183,12 +197,27 @@ public static class AutomationParser
             rule.Flag("properties", "enabled") ?? false,
             ValuesOf("Status"),
             ValuesOf("Runbook"),
-            recipients);
+            recipients)
+        {
+            Id = rule.Text("id"),
+            ActionGroups = [.. rule.Items("properties", "actions").Select(a => a.Text("actionGroupId")).Where(g => g.Length > 0)],
+            Unverified = [.. rule.Items("properties", "actions")
+                .SelectMany(a => unverifiedEmails is not null && unverifiedEmails.TryGetValue(a.Text("actionGroupId"), out var waiting) ? waiting : [])
+                .Distinct(StringComparer.OrdinalIgnoreCase)],
+        };
     }
 
     public static (string Id, IReadOnlyList<string> Emails) ActionGroup(JsonElement item) => (
         item.Text("id"),
         [.. item.Items("properties", "emailReceivers")
+            .Select(r => r.Text("emailAddress"))
+            .Where(e => e.Length > 0)]);
+
+    /// <summary>The email receivers of a group that still wait for their one-time code.</summary>
+    public static (string Id, IReadOnlyList<string> Emails) Unverified(JsonElement item) => (
+        item.Text("id"),
+        [.. item.Items("properties", "emailReceivers")
+            .Where(r => r.Text("verificationStatus").Equals("VerificationPending", StringComparison.OrdinalIgnoreCase))
             .Select(r => r.Text("emailAddress"))
             .Where(e => e.Length > 0)]);
 

@@ -257,13 +257,31 @@ public sealed class SchedulesViewModel(
     }
 }
 
-public sealed class AlertsViewModel(InventoryStore inventory, AutomationStore automation)
+public sealed class AlertsViewModel(
+    InventoryStore inventory,
+    AutomationStore automation,
+    INavigator? navigator = null,
+    IAlertEditor? editor = null,
+    IConfirmService? confirm = null,
+    ILoggerFactory? loggers = null,
+    ISettingsService? settings = null)
     : AutomationPageViewModel("Alerts", inventory, automation)
 {
+    private readonly AutomationStore _automation = automation;
+
     protected override string NothingFound => "No alert rule watches your Automation accounts.";
 
+    private bool CanChange => navigator is not null && editor is not null && confirm is not null;
+
     protected override IEnumerable<DetailSection> Build(IReadOnlyList<AutomationDetails> accounts) =>
-        accounts.SelectMany(account => account.Alerts.Select(alert => new DetailSection(
+        accounts.SelectMany(account => account.Alerts.Count > 0
+            ? account.Alerts.Select(alert => Card(account, alert))
+            : Missing(account));
+
+    private DetailSection Card(AutomationDetails account, AlertInfo alert)
+    {
+        var editable = CanChange && alert.Id.Length > 0;
+        return new DetailSection(
             alert.Name,
             [
                 new("Automation account", AccountLabel(account)),
@@ -277,7 +295,86 @@ public sealed class AlertsViewModel(InventoryStore inventory, AutomationStore au
                 .. alert.Recipients.Count == 0
                     ? new[] { new Check("Email", "Nobody is notified by email", CheckState.Attention) }
                     : [],
-            ])));
+                .. alert.Unverified.Select(a => new Check($"Email to {a}", "Waiting for verification", CheckState.Attention)),
+            ],
+            string.Join(" ", new[]
+            {
+                alert.Enabled ? "" : "With this backup alert off, you may get no email when a run fails.",
+                alert.Unverified.Count == 0 ? "" : AlertRules.Waiting(alert.Unverified),
+            }.Where(t => t.Length > 0)) is { Length: > 0 } note ? note : null,
+            editable ? new RelayCommand(() => navigator!.Open(Editor(account, alert))) : null,
+            "Edit",
+            editable && alert.Recipients.Count > 0 && alert.ActionGroups.Count == 1
+                ? new AsyncRelayCommand(() => TestAsync(account, alert))
+                : null,
+            "Test email");
+    }
+
+    // An account that runs the app's runbook and has no alert is offered one.
+    private IEnumerable<DetailSection> Missing(AutomationDetails account)
+    {
+        if (!CanChange || !ScheduleCreator.HasRunbook(account))
+        {
+            return [];
+        }
+
+        var maximum = settings?.Current.LimitsFor(account.Reference.Id).MaxAlerts ?? AutomationLimits.DefaultMaximum;
+        var full = account.Alerts.Count >= maximum;
+        return
+        [
+            new DetailSection(
+                $"{account.Reference.Account.Name}: no backup alert",
+                [new("Automation account", AccountLabel(account))],
+                [new("Failed runs", "Nobody is told", CheckState.Attention)],
+                full
+                    ? $"The account is at its limit of {maximum} alerts. Raise the limit on Usage and limits to create one."
+                    : "A backup alert emails you when a run fails.",
+                full ? null : new RelayCommand(() => navigator!.Open(Editor(account, null))),
+                "Create"),
+        ];
+    }
+
+    private AlertEditViewModel Editor(AutomationDetails account, AlertInfo? alert) => new(
+        account, alert, editor!, _automation, confirm!, navigator!,
+        (loggers ?? NullLoggerFactory.Instance).CreateLogger<AlertEditViewModel>());
+
+    private async Task TestAsync(AutomationDetails account, AlertInfo alert)
+    {
+        if (IsWorking)
+        {
+            return;
+        }
+
+        var to = string.Join(", ", alert.Recipients);
+        if (!confirm!.Confirm("Send a test email?", $"This asks Azure to send a test notification of {alert.Name} to {to}."))
+        {
+            return;
+        }
+
+        ActionProblem = null;
+        WorkingText = "Asking Azure to send the test email…";
+        IsWorking = true;
+        try
+        {
+            try
+            {
+                await Task.Run(() => editor!.TestEmailAsync(account, alert));
+                ActionProblem = $"Azure accepted the test of {alert.Name}. It can take a few minutes to reach {to}; check the spam folder too.";
+            }
+            catch (Exception error) when (CloudErrors.IsExpected(error) || error is InvalidOperationException)
+            {
+                ActionProblem = $"The test email of {alert.Name} could not be sent: "
+                    + (error is ArmRequestException or InvalidOperationException ? error.Message : CloudErrors.Explain(error));
+            }
+
+            await _automation.RefreshAsync();
+        }
+        finally
+        {
+            IsWorking = false;
+            WorkingText = "";
+        }
+    }
 
     // No filter, or the wildcard, both mean everything.
     private static string All(IReadOnlyList<string> values, string everything) =>

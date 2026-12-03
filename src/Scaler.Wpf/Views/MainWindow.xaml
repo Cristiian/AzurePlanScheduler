@@ -77,6 +77,9 @@
                         <DataTemplate DataType="{x:Type viewModels:UsageViewModel}">
                             <views:UsageView />
                         </DataTemplate>
+                        <DataTemplate DataType="{x:Type viewModels:AlertEditViewModel}">
+                            <views:AlertEditView />
+                        </DataTemplate>
                         <DataTemplate DataType="{x:Type viewModels:SettingsEditViewModel}">
                             <views:SettingsEditView />
                         </DataTemplate>

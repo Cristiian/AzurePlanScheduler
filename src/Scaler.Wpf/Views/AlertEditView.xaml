@@ -1,0 +1,49 @@
+<UserControl x:Class="Scaler.Wpf.Views.AlertEditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+        <ProgressBar Style="{StaticResource WorkingBar}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Backup alert" FontSize="15" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Facts}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="300" Margin="0,12,16,0">
+                                <TextBlock Text="{Binding Label}" FontSize="12" Style="{StaticResource Muted}" />
+                                <TextBox Text="{Binding Value, Mode=OneWay}" Style="{StaticResource SelectableText}"
+                                         FontWeight="SemiBold" AutomationProperties.Name="{Binding Label}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <CheckBox Content="The alert is on" IsChecked="{Binding Enabled}" Margin="0,16,0,0" />
+                <TextBlock Text="Job results it sends" Style="{StaticResource Muted}" Margin="0,12,0,0" />
+                <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MinWidth="260" HorizontalAlignment="Left"
+                          AutomationProperties.Name="Job results" />
+                <TextBlock Text="Recipients (one per line, or separated by commas)" Style="{StaticResource Muted}" Margin="0,12,0,0" />
+                <TextBox Text="{Binding Recipients, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChangeRecipients}"
+                         AcceptsReturn="True" MinLines="3" Width="420" HorizontalAlignment="Left" AutomationProperties.Name="Recipients" />
+                <TextBlock Style="{StaticResource OptionalNote}" TextWrapping="Wrap"
+                           Text="The alert covers every scheduled resource of this Automation account. It is the backup for runs that break before anything else can report them." />
+                <Border Style="{StaticResource Notice}" Margin="0,12,0,0" Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding Warning, Mode=OneWay}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Notice}" Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Cancel" Style="{StaticResource OutlineButton}" Command="{Binding CancelCommand}" Margin="0,0,10,0" />
+            <Button Content="Save" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

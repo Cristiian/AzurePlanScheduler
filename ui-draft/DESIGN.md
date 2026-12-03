@@ -513,6 +513,28 @@ The metric alert filters by runbook and job status only, so it covers a whole
 Automation account. Keep one, on failures, for runs that break before the runbook
 can send its own email.
 
+The app edits it on the Alerts page. Recipients live in the **action group**, which other
+alerts may use, so those are named before the recipients change; other receivers of the group
+are kept. Switching on or off and the job results are written with a PATCH of the rule, using
+the rule's own condition. An alert that notifies several groups keeps its recipients (portal
+only). A new alert is `<account>-jobs` with the action group `<account>-alerts`, failures only
+by default, never overwriting one that exists. The test email is the action group's
+`createNotifications` call, accepted asynchronously.
+
+**Email verification** (found live on 2026-12-02): a new address is `VerificationPending` until a
+one-time code Azure emails it is entered within 30 minutes of saving the group (expired: Resend in
+the portal; Microsoft's action group page). Until then Azure refuses a test with "There are no
+valid receivers in the request", from the app and from Azure CLI alike. The state is read from
+action groups with api-version `2026-03-01-preview`; a receiver from before the rule reads
+`LegacyAllowed`. The app shows the pending addresses on the alert's card and does not send them a
+test.
+
+Read in Microsoft's REST reference on 2026-12-02: the documented versions differ from the ones
+the app uses (`2018-03-01` for rules, `2023-01-01` for groups), and the pages do not say whether
+a patched condition merges or replaces, nor which role a test notification needs. Tried on a
+test account: creating, the test notification (after verification), and patching the rule's own
+condition and `enabled`, which kept the rest of the rule. Changing recipients is not tried.
+
 ## Structure
 
 | Project | Contents |

@@ -66,11 +66,22 @@ public sealed class AutomationReader(IArmRest arm, ILogger<AutomationReader> log
         var alerts = Try("alerts", [], async () =>
         {
             var root = $"/subscriptions/{account.Account.SubscriptionId}/providers/Microsoft.Insights";
-            var groups = (await List($"{root}/actionGroups?api-version=2023-01-01").ConfigureAwait(false))
-                .Select(AutomationParser.ActionGroup)
-                .ToDictionary(g => g.Id, g => g.Emails, StringComparer.OrdinalIgnoreCase);
+            // Only the newer version says whether an address is verified; the older one still
+            // reads the groups if the newer one goes away.
+            IReadOnlyList<JsonElement> read;
+            try
+            {
+                read = await List($"{root}/actionGroups?api-version=2026-03-01-preview").ConfigureAwait(false);
+            }
+            catch (ArmRequestException)
+            {
+                read = await List($"{root}/actionGroups?api-version=2023-01-01").ConfigureAwait(false);
+            }
+
+            var groups = read.Select(AutomationParser.ActionGroup).ToDictionary(g => g.Id, g => g.Emails, StringComparer.OrdinalIgnoreCase);
+            var waiting = read.Select(AutomationParser.Unverified).ToDictionary(g => g.Id, g => g.Emails, StringComparer.OrdinalIgnoreCase);
             return (await List($"{root}/metricAlerts?api-version=2018-03-01").ConfigureAwait(false))
-                .Select(rule => AutomationParser.Alert(rule, id, groups))
+                .Select(rule => AutomationParser.Alert(rule, id, groups, waiting))
                 .OfType<AlertInfo>()
                 .ToList();
         });
