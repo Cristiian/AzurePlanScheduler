@@ -2,8 +2,8 @@
 
 Builds `AzurePlanScheduler.exe` with GitHub Actions and publishes it as a GitHub
 Release, in two variants. Both workflows are in
-[`.github/workflows/`](../.github/workflows/); **`release.yml` has not run on
-GitHub yet**.
+[`.github/workflows/`](../.github/workflows/); **no tagged release has run
+yet**.
 
 ## Flow
 
@@ -111,11 +111,10 @@ signing step between **Smoke test** and **Package**.
 
 ## Not yet tested
 
-`ci.yml` runs on GitHub. `release.yml` has not. On 2026-12-03 its publish, smoke
-test and package steps ran on one PC that has the .NET runtime, and both hashes
-matched. Still to test: a manual run on GitHub, a tagged run with the attestation
-and the draft, the main exe on a Windows PC without .NET, and the small one on a
-PC with only the Desktop Runtime.
+`ci.yml` runs on GitHub. On 2026-12-03 a manual run of `release.yml` succeeded
+and the exe from its artifact worked. Still to test: a tagged run with the
+attestation and the draft, the main exe on a Windows PC without .NET, and the
+small one on a PC with only the Desktop Runtime.
 
 ## Sources
 

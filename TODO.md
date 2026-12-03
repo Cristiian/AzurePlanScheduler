@@ -308,12 +308,13 @@ since 2026-12-02.)
 
 Can start after phase 3 to ship a read-only preview.
 
-- [ ] Add `.github/workflows/release.yml` (added on 2026-12-03; its build steps
-      ran on one PC; tick after a manual run on GitHub)
+- [x] Add `.github/workflows/release.yml` (manual run on GitHub succeeded on
+      2026-12-03 and the exe from it was tried; the attestation and the draft
+      release only run for a tag)
 - [ ] **(you)** Create the `release` environment and tag rules, before the first
       tag
-- [ ] Pin actions to commit SHAs (pinned on 2026-12-03; tick when both workflows
-      have run)
+- [x] Pin actions to commit SHAs (2026-12-03; `ci` and a manual `release` run
+      succeeded with them)
 - [x] **(you)** Choose a license: MIT (`LICENSE`)
 - [ ] Test the main exe on a Windows PC without .NET, and the small one on a PC
       with the .NET 10 Desktop Runtime
