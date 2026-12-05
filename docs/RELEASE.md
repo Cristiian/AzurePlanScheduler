@@ -2,8 +2,8 @@
 
 Builds `AzurePlanScheduler.exe` with GitHub Actions and publishes it as a GitHub
 Release, in two variants. Both workflows are in
-[`.github/workflows/`](../.github/workflows/); **no tagged release has run
-yet**.
+[`.github/workflows/`](../.github/workflows/). The first release, `v0.1.0`, was
+published on 2026-12-04.
 
 ## Flow
 
@@ -112,9 +112,10 @@ signing step between **Smoke test** and **Package**.
 ## Not yet tested
 
 `ci.yml` runs on GitHub. On 2026-12-03 a manual run of `release.yml` succeeded
-and the exe from its artifact worked. Still to test: a tagged run with the
-attestation and the draft, the main exe on a Windows PC without .NET, and the
-small one on a PC with only the Desktop Runtime.
+and the exe from its artifact worked. The tagged run for `v0.1.0` attested both
+exes, waited for approval and made the draft, published on 2026-12-04. Still to
+test: `gh attestation verify` on a downloaded file, the main exe on a Windows PC
+without .NET, and the small one on a PC with only the Desktop Runtime.
 
 ## Sources
 

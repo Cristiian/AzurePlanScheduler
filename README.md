@@ -14,7 +14,7 @@ it up and watches it, and does not need to be running.
 | Azure Automation scaler for App Service (tier and Always On) | Working |
 | Windows desktop app (WPF, .NET 10) | Shows resources, schedules, alerts and job usage; sets up, edits and removes App Service schedules; restarts, stops and scales on request; edits settings and backup alerts |
 | Deployment without the app | CLI script applied to a test account; PowerShell module and Bicep versions not run |
-| Release pipeline | Workflow added; no release published yet |
+| Releases | [`v0.1.0`](https://github.com/Cristiian/AzurePlanScheduler/releases/tag/v0.1.0) published, not code-signed |
 
 Still planned: Azure SQL databases in the DTU model, PostgreSQL and MySQL
 flexible servers (stop and start), and an email per resource. The app already

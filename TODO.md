@@ -327,7 +327,9 @@ Can start after phase 3 to ship a read-only preview.
       with the .NET 10 Desktop Runtime
 - [ ] User guide in the README, including how to verify a download (written on
       2026-12-03; the verify commands wait for the first release)
-- [ ] First release `v0.1.0`
+- [x] First release `v0.1.0` (published 2026-12-04: two exes and their hashes;
+      GitHub holds a provenance attestation for both, from the tag's commit. No
+      download has been verified yet)
 - [ ] Decide on code signing
 
 **Done when:** a downloaded release runs and its attestation verifies.
