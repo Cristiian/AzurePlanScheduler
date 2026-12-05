@@ -456,6 +456,28 @@ other-tier option says; it never converts between the two models.
   reading and writing databases.
 - Docs: <https://learn.microsoft.com/en-us/azure/azure-sql/database/single-database-scale>
 
+### Free offer
+
+Read in Microsoft's documentation on 2026-12-03. A schedule cannot move a database
+between DTU and the free offer.
+
+| Topic | Rule |
+|---|---|
+| What it is | A General Purpose serverless (vCore) database |
+| Existing database | Cannot be converted or restored into it: new databases only |
+| Allowance | 100,000 vCore seconds, 32 GB data and 32 GB backup per database and month; 10 databases per subscription |
+| Allowance used up | The database pauses until next month, or the extra use is billed. After choosing billing, pausing cannot be chosen again |
+| Leaving it | Moving to Hyperscale or Business Critical drops the offer for good. Moving to DTU, or returning to the offer, is not documented |
+| Limits | No SLA, elastic pools or failover groups; with pausing, backups are kept 7 days at most |
+
+- The runbook leaves free databases alone, like any vCore database: they pause on
+  their own. The documentation gives a fixed auto-pause delay of 15 minutes; a
+  live free database showed 60.
+- At a minimum of 0.5 vCore the allowance covers about 55 hours awake per month,
+  so it does not suit a database with connections around the clock.
+- Docs: <https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier>,
+  <https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier-faq>
+
 ## PostgreSQL and MySQL flexible servers
 
 Scheduled stop and start, **optional and off by default**, per server. While off,

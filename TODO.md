@@ -252,9 +252,9 @@ since 2026-12-02.)
       passed, old schedules switched off and new ones on. The site answered 503 for a
       few minutes after the two tests, run about a minute apart, then recovered. The
       old runbook and its switched-off schedules stay for rollback until one good week)
-- [ ] Check that only one set of schedules runs (the schedules were read on
-      2026-12-03 and only the new ones were on; confirm with the job list after the
-      first runs)
+- [x] Check that only one set of schedules runs (read on 2026-12-04: the four
+      scheduled runs since the move came from the new runbook, all completed with a
+      tier change, and the old one ran no job)
 
 **Done when:** production runs on version 2 for one full week without failures.
 
@@ -283,7 +283,13 @@ since 2026-12-02.)
 
 ## Phase 8: SQL databases, DTU only (optional per database)
 
-- [ ] **(you)** Provide a test database
+**Postponed on 2026-12-03.** No current database would save anything: the only
+DTU database is already on Basic, the lowest level, and the others use the free
+offer, which is vCore. Take it up when a database on Standard or Premium exists,
+or when another user of the app needs it. See "Free offer" in
+`ui-draft/DESIGN.md`.
+
+- [ ] **(you)** Provide a test database on S0 or higher
 - [ ] Define and test a custom role that cannot delete databases
 - [ ] Read available DTU levels and sizes from Azure
 - [ ] Checks: used space, backup retention, never convert to or from vCore
@@ -311,8 +317,9 @@ Can start after phase 3 to ship a read-only preview.
 - [x] Add `.github/workflows/release.yml` (manual run on GitHub succeeded on
       2026-12-03 and the exe from it was tried; the attestation and the draft
       release only run for a tag)
-- [ ] **(you)** Create the `release` environment and tag rules, before the first
-      tag
+- [x] **(you)** Create the `release` environment and tag rules, before the first
+      tag (2026-12-03: required reviewer, self-review allowed, tag rules active on
+      `v*`)
 - [x] Pin actions to commit SHAs (2026-12-03; `ci` and a manual `release` run
       succeeded with them)
 - [x] **(you)** Choose a license: MIT (`LICENSE`)
